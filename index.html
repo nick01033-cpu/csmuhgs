@@ -3649,6 +3649,118 @@ window.exportDocx = function (recordId) {
   return _origExportDocx(recordId);
 };
 </script>
+
+<script>
+/* ============================================================
+   Notion 讀取修補程式（覆寫，不需改動上面任何一行）
+   —— 貼在 index.html 的 </body> 之前即可 ——
+
+   問題：Notion rich_text 單一欄位上限 2000 字元。
+        會議紀錄的 content 是一整段 JSON 字串，超過 2000 就被
+        Notion 截斷 → JSON.parse 在第 2000 字爆掉 →
+        fetchRecords 整個 throw → Promise.all 連帶失敗 →
+        連公告、會議、簽到都一起被丟掉，退回本機快取。
+   修法：
+   1. loadAllFromNotion 改用 allSettled，任一資料庫失敗不影響其他。
+   2. fetchRecords 逐筆 try/catch，壞掉那筆標記但不整個爆掉。
+   3. viewRecord 遇到被截斷的紀錄顯示提示，不讓查看崩潰。
+============================================================ */
+(function () {
+  // 安全解析 content：字串就 parse，物件直接用，壞掉回傳可辨識殘體
+  function safeParseContent(raw) {
+    if (raw == null) return {};
+    if (typeof raw === 'object') return raw;
+    if (typeof raw !== 'string') return {};
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      console.warn('會議紀錄 content 被 Notion 截斷，無法解析：', e.message);
+      return { __truncated: true, type: '(資料已截斷)' };
+    }
+  }
+
+  // 覆寫 fetchRecords：逐筆解析，單筆壞掉不拖垮全部
+  window.fetchRecords = async function () {
+    const data = await notionFetch('GET', '/db/records/rows');
+    store.records = (data.results || []).map(function (r) {
+      return {
+        notionId: r.id,
+        id: r.localId || r.id,
+        no: r.no || '',
+        meetingId: r.meetingId || '',
+        meetingName: r.meetingName || '',
+        recorder: r.recorder || '',
+        content: safeParseContent(r.content),
+        chairSignature: r.chairSignature || '',
+        chairName: r.chairName || '',
+        chairNote: r.chairNote || '',
+        chairTime: r.chairTime || '',
+        time: r.time || ''
+      };
+    });
+  };
+
+  // 覆寫 loadAllFromNotion：改用 allSettled，任一 DB 失敗不影響其他
+  window.loadAllFromNotion = async function () {
+    showGlobalLoading('載入資料中…');
+    const tasks = [
+      ['人員', fetchPersons],
+      ['公告', fetchAnnouncements],
+      ['會議', fetchMeetings],
+      ['簽到', fetchCheckins],
+      ['紀錄', fetchRecords]
+    ];
+    try {
+      const results = await Promise.allSettled(tasks.map(function (t) { return t[1](); }));
+      const failed = [];
+      results.forEach(function (res, i) {
+        if (res.status === 'rejected') {
+          failed.push(tasks[i][0]);
+          console.error('載入失敗：' + tasks[i][0], res.reason);
+        }
+      });
+
+      if (failed.length === tasks.length) {
+        // 全部失敗才視為連線問題，退回本機快取
+        try {
+          const d = localStorage.getItem('csmuhgs_data');
+          if (d) {
+            const cached = JSON.parse(d);
+            store.announcements = cached.announcements || [];
+            store.meetings = cached.meetings || [];
+            store.checkins = cached.checkins || [];
+            store.records = cached.records || [];
+            store.persons = cached.persons || store.persons;
+          }
+        } catch (e2) {}
+        alert('⚠ 無法連線至 Notion，目前顯示本機暫存資料。請確認網路或 Worker 設定。');
+      } else if (failed.length) {
+        // 只有部分失敗：其他照常顯示，僅在 console 提示
+        console.warn('部分資料載入失敗（其餘正常顯示）：' + failed.join('、'));
+      }
+    } finally {
+      hideGlobalLoading();
+      try { localStorage.setItem('csmuhgs_data', JSON.stringify(store)); } catch (e) {}
+    }
+  };
+
+  // 被截斷的紀錄不讓 viewRecord 崩潰，顯示清楚提示
+  const _viewRecord = window.viewRecord;
+  window.viewRecord = function (id) {
+    const r = store.records.find(function (x) { return (x.notionId || x.id) == id; });
+    if (r && r.content && r.content.__truncated) {
+      document.getElementById('recordViewContent').innerHTML =
+        '<div class="alert alert-error" style="font-size:13px;">' +
+        '此筆紀錄的內容在 Notion 端已被截斷（超過單一欄位 2000 字上限），無法完整顯示。<br>' +
+        '請重新填寫並送出，或先修好 Cloudflare Worker 的寫入切段邏輯（見說明）。' +
+        '</div>';
+      openModal('modal-record-view');
+      return;
+    }
+    return _viewRecord(id);
+  };
+})();
+</script>
   
 </body>
 </html>
