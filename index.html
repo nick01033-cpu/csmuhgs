@@ -892,7 +892,7 @@
 
       <div class="form-group">
         <label class="required">簽名</label>
-        <canvas id="signCanvas" width="580" height="160" style="max-width:100%;"></canvas>
+        <canvas id="signCanvas" width="580" height="160" style="max-width:100%; touch-action:none;"></canvas>
         <div class="sign-actions">
           <button class="btn btn-outline btn-sm" onclick="clearSign()">清除重簽</button>
           <span class="text-sm text-muted">請用滑鼠或手指在上方簽名</span>
@@ -3525,129 +3525,590 @@ document.addEventListener('DOMContentLoaded', async () => {
 </script>
 <script>
 /* ============================================================
-   簽名修補程式（覆寫原有函式，不用改上面任何一行）
-   問題：Notion rich_text 單一欄位上限 2000 字元，
-        原本的簽名 base64 超過就被截斷 → atob 爆掉 → 破圖
+   簽名系統 v2 — 向量筆跡儲存（取代舊的 base64 壓縮修補）
+   ------------------------------------------------------------
+   問題根源：Notion rich_text 單一欄位上限 2000 字元。
+        舊版把簽名存成 base64 JPEG（3000~8000 字元），
+        超過的部分被 Notion 直接截斷 → atob 解不開 → 破圖。
+        先前的修補只是把圖硬壓到 1900 字元（200x80、品質最低 0.05），
+        所以簽名又小又糊，筆畫多的名字照樣爆掉。
+   新做法：簽名改存「筆畫座標」（sig1: 開頭），
+        一般簽名只要 300~900 字元，遠低於 2000 上限；
+        顯示與匯出 Word 時再即時重繪成高解析度 PNG。
+        向量資料可任意放大，簽名反而比以前清楚。
+   相容性：舊的 data:image/... 仍照常顯示；
+        被截斷的舊資料會自動嘗試修復，修不回的列入「需重簽清單」。
 ============================================================ */
+(function () {
+  'use strict';
 
-// 檢查 data URL 是否完整（沒被截斷）
-function isValidSig(s) {
-  if (!s || typeof s !== 'string' || !s.startsWith('data:image/')) return false;
-  if (s.length > 2000) return false;
-  const b64 = s.split(',')[1] || '';
-  if (!b64 || b64.length % 4 !== 0) return false;
-  if (/[^A-Za-z0-9+/=]/.test(b64)) return false;
-  try { atob(b64); return true; } catch (e) { return false; }
-}
+  var SIG_LIMIT = 1800;              // 安全上限（Notion 單欄 2000）
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  var B64I = {};
+  for (var _i = 0; _i < 64; _i++) B64I[B64[_i]] = _i;
 
-// 覆寫：保證壓到 1900 字元以內，絕不會被 Notion 截斷
-window.compressSignature = function (sourceCanvas) {
-  const sizes = [[200, 80], [170, 68], [140, 56], [110, 44], [90, 36]];
-  let last = '';
-  for (const [w, h] of sizes) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(sourceCanvas, 0, 0, w, h);
-
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const v = ((d[i] + d[i + 1] + d[i + 2]) / 3) < 230 ? 0 : 255;
-      d[i] = d[i + 1] = d[i + 2] = v;
-      d[i + 3] = 255;
-    }
-    ctx.putImageData(imgData, 0, 0);
-
-    for (let q = 0.7; q >= 0.05; q -= 0.05) {
-      const url = c.toDataURL('image/jpeg', q);
-      last = url;
-      if (url.length <= 1900 && isValidSig(url)) return url;
-    }
+  /* ---------- 數字編碼（zigzag + 5 bits/char，續接旗標在第 6 bit） ---------- */
+  function encNum(n, out) {
+    var z = n < 0 ? (-n * 2 - 1) : (n * 2);
+    do {
+      var c = z & 31;
+      z = Math.floor(z / 32);
+      out.push(B64[c | (z > 0 ? 32 : 0)]);
+    } while (z > 0);
   }
-  return last; // 極端情況的保底
-};
-
-// 覆寫：查看簽名時擋掉壞資料
-window.viewSign = function (sig, name) {
-  if (!isValidSig(sig)) {
-    alert(`「${name}」的簽名已損毀（舊資料被 Notion 截斷），請該人員重新簽到。`);
-    return;
+  function mkReader(s) {
+    var i = 0;
+    return {
+      done: function () { return i >= s.length; },
+      next: function () {
+        var val = 0, shift = 0, c;
+        while (i < s.length) {
+          c = B64I[s[i++]];
+          if (c === undefined) throw new Error('bad char');
+          val += (c & 31) * Math.pow(2, shift);
+          shift += 5;
+          if (!(c & 32)) break;
+        }
+        return (val % 2) ? -((val + 1) / 2) : (val / 2);
+      }
+    };
   }
-  document.getElementById('signViewImg').src = sig;
-  document.getElementById('signViewName').textContent = name;
-  openModal('modal-sign-view');
-};
 
-window.viewSignByIdx = function (i) {
-  const c = store.checkins[i];
-  if (c) viewSign(c.signature, c.name);
-};
-
-// 覆寫：簽到記錄表格，壞掉的直接標示出來
-window.renderCheckinRecords = function () {
-  const el = document.getElementById('checkinRecordsList');
-  if (!store.checkins.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-title">尚無簽到記錄</div></div>`;
-    return;
-  }
-  el.innerHTML = `<table class="data-table">
-    <thead><tr>
-      <th>會議名稱</th><th>姓名</th><th>科別</th><th>職稱</th><th>員工代碼</th><th>簽到時間</th><th>簽名</th>
-    </tr></thead>
-    <tbody>
-    ${store.checkins.map((c, i) => {
-      const btn = isValidSig(c.signature)
-        ? `<button class="btn btn-outline btn-sm" onclick="viewSignByIdx(${i})">查看</button>`
-        : `<span class="badge badge-urgent" title="資料已截斷，請重新簽到">⚠ 已損毀</span>`;
-      return `<tr>
-        <td>${escHtml(c.meetingName)}</td>
-        <td>${escHtml(c.name)}</td>
-        <td>${escHtml(c.dept)}</td>
-        <td>${escHtml(c.title)}</td>
-        <td>${escHtml(c.code)}</td>
-        <td>${c.time}</td>
-        <td style="display:flex;gap:6px;align-items:center;">${btn}<button class="btn btn-sm" style="color:var(--danger);border:1px solid #e0aaaa;padding:5px 12px;" onclick="deleteCheckin('${c.notionId || c.id}')">🗑 刪除</button></td>
-      </tr>`;
-    }).join('')}
-    </tbody></table>`;
-};
-
-// 包裝：紀錄詳情裡的破圖換成提示
-const _origViewRecord = window.viewRecord;
-window.viewRecord = function (id) {
-  _origViewRecord(id);
-  const box = document.getElementById('recordViewContent');
-  if (!box) return;
-  box.querySelectorAll('img').forEach(img => {
-    if (!isValidSig(img.getAttribute('src'))) {
-      const d = document.createElement('div');
-      d.className = 'alert alert-error';
-      d.style.fontSize = '13px';
-      d.textContent = '簽名圖已損毀（舊資料被截斷），請重新簽核。';
-      img.replaceWith(d);
+  /* ---------- Ramer–Douglas–Peucker 簡化 ---------- */
+  function rdp(pts, eps) {
+    if (pts.length < 3) return pts.slice();
+    var first = 0, last = pts.length - 1;
+    var keep = new Array(pts.length);
+    keep[first] = keep[last] = true;
+    var stack = [[first, last]];
+    while (stack.length) {
+      var seg = stack.pop(), a = seg[0], b = seg[1];
+      var ax = pts[a][0], ay = pts[a][1], bx = pts[b][0], by = pts[b][1];
+      var dx = bx - ax, dy = by - ay;
+      var len2 = dx * dx + dy * dy;
+      var maxD = -1, idx = -1;
+      for (var i = a + 1; i < b; i++) {
+        var px = pts[i][0] - ax, py = pts[i][1] - ay, d;
+        if (len2 === 0) {
+          d = Math.sqrt(px * px + py * py);
+        } else {
+          var t = (px * dx + py * dy) / len2;
+          t = t < 0 ? 0 : (t > 1 ? 1 : t);
+          var qx = px - t * dx, qy = py - t * dy;
+          d = Math.sqrt(qx * qx + qy * qy);
+        }
+        if (d > maxD) { maxD = d; idx = i; }
+      }
+      if (maxD > eps && idx > 0) {
+        keep[idx] = true;
+        stack.push([a, idx], [idx, b]);
+      }
     }
+    var out = [];
+    for (var k = 0; k < pts.length; k++) if (keep[k]) out.push(pts[k]);
+    return out;
+  }
+
+  /* ---------- 編碼：筆畫陣列 → "sig1:W,H:...." ---------- */
+  function encodeStrokes(strokes, w, h) {
+    var epsList = [0.35, 0.6, 1, 1.5, 2.2, 3.2, 4.5, 6.5, 9, 13];
+    var last = '';
+    for (var e = 0; e < epsList.length; e++) {
+      var out = [], px = 0, py = 0;
+      var parts = [];
+      for (var s = 0; s < strokes.length; s++) {
+        var pts = rdp(strokes[s], epsList[e]);
+        if (!pts.length) continue;
+        out = [];
+        for (var i = 0; i < pts.length; i++) {
+          var x = Math.round(pts[i][0]), y = Math.round(pts[i][1]);
+          encNum(x - px, out); encNum(y - py, out);
+          px = x; py = y;
+        }
+        parts.push(out.join(''));
+      }
+      var str = 'sig1:' + Math.round(w) + ',' + Math.round(h) + ':' + parts.join('.');
+      last = str;
+      if (str.length <= SIG_LIMIT) return str;
+    }
+    return last;
+  }
+
+  /* ---------- 解碼 ---------- */
+  function parseSig(sig) {
+    if (typeof sig !== 'string' || sig.slice(0, 5) !== 'sig1:') return null;
+    try {
+      var body = sig.slice(5);
+      var ci = body.indexOf(':');
+      if (ci < 0) return null;
+      var dim = body.slice(0, ci).split(',');
+      var w = parseInt(dim[0], 10) || 580, h = parseInt(dim[1], 10) || 160;
+      var data = body.slice(ci + 1);
+      var strokes = [], px = 0, py = 0;
+      var chunks = data ? data.split('.') : [];
+      for (var s = 0; s < chunks.length; s++) {
+        if (!chunks[s]) continue;
+        var rd = mkReader(chunks[s]), pts = [];
+        while (!rd.done()) {
+          px += rd.next(); py += rd.next();
+          pts.push([px, py]);
+        }
+        if (pts.length) strokes.push(pts);
+      }
+      if (!strokes.length) return null;
+      return { w: w, h: h, strokes: strokes };
+    } catch (e) { return null; }
+  }
+
+  /* ---------- 重繪 ---------- */
+  function renderSig(sig, opt) {
+    var p = parseSig(sig);
+    if (!p) return null;
+    opt = opt || {};
+    var scale = opt.scale || 1;
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(p.w * scale));
+    c.height = Math.max(1, Math.round(p.h * scale));
+    var ctx = c.getContext('2d');
+    if (opt.bg !== 'transparent') { ctx.fillStyle = opt.bg || '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.strokeStyle = ctx.fillStyle = opt.color || '#1a1916';
+    ctx.lineWidth = (opt.lineWidth || 2.5) * scale;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (var s = 0; s < p.strokes.length; s++) {
+      var pts = p.strokes[s];
+      if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0][0] * scale, pts[0][1] * scale, ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0] * scale, pts[0][1] * scale);
+      for (var i = 1; i < pts.length - 1; i++) {
+        var x = pts[i][0] * scale, y = pts[i][1] * scale;
+        var mx = (x + pts[i + 1][0] * scale) / 2, my = (y + pts[i + 1][1] * scale) / 2;
+        ctx.quadraticCurveTo(x, y, mx, my);
+      }
+      var lastP = pts[pts.length - 1];
+      ctx.lineTo(lastP[0] * scale, lastP[1] * scale);
+      ctx.stroke();
+    }
+    return c;
+  }
+  function sigToPng(sig, scale) {
+    var c = renderSig(sig, { scale: scale || 3 });
+    return c ? c.toDataURL('image/png') : null;
+  }
+
+  /* ---------- 舊格式（data URL）完整性檢查 ---------- */
+  function isRasterOk(s) {
+    if (!s || typeof s !== 'string' || s.slice(0, 11) !== 'data:image/') return false;
+    if (s.length > 2000) return false;                 // Notion 已截斷
+    var b64 = s.split(',')[1] || '';
+    if (!b64 || b64.length % 4 !== 0) return false;
+    if (/[^A-Za-z0-9+/=]/.test(b64)) return false;
+    try { atob(b64); return true; } catch (e) { return false; }
+  }
+
+  /* ---------- 舊破圖的盡力修復 ---------- */
+  var repairCache = {};   // 原字串 → { url, partial } 或 null（修不回）
+  function repairKey(s) { return s.length + '|' + s.slice(-24); }
+
+  function tryRepair(s) {
+    return new Promise(function (res) {
+      try {
+        var ci = s.indexOf(',');
+        if (ci < 0) return res(null);
+        var head = s.slice(0, ci + 1);
+        var b64 = s.slice(ci + 1).replace(/[^A-Za-z0-9+/=]/g, '').replace(/=+$/, '');
+        b64 = b64.slice(0, b64.length - (b64.length % 4));
+        if (b64.length < 64) return res(null);
+        var bin;
+        try { bin = atob(b64); } catch (e) { return res(null); }
+        if (/jpeg|jpg/.test(head)) bin += '\xFF\xD9';    // 補上 JPEG 結尾標記
+        var url;
+        try { url = head + btoa(bin); } catch (e) { return res(null); }
+        var img = new Image();
+        var settled = false;
+        var done = function (v) { if (!settled) { settled = true; res(v); } };
+        img.onload = function () {
+          try {
+            if (!img.naturalWidth || !img.naturalHeight) return done(null);
+            var c = document.createElement('canvas');
+            c.width = img.naturalWidth; c.height = img.naturalHeight;
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0);
+            // 由下往上檢查有多少列是整列同色（JPEG 未解碼到的區域）
+            var d = ctx.getImageData(0, 0, c.width, c.height).data;
+            var blank = 0;
+            for (var y = c.height - 1; y >= 0; y--) {
+              var o = y * c.width * 4, same = true;
+              for (var x = 1; x < c.width; x++) {
+                var q = o + x * 4;
+                if (d[q] !== d[o] || d[q + 1] !== d[o + 1] || d[q + 2] !== d[o + 2]) { same = false; break; }
+              }
+              if (!same) break;
+              blank++;
+            }
+            var usable = c.height - blank;
+            if (usable / c.height < 0.15) return done(null);   // 只剩零星幾列，等於沒救回
+            // 裁掉未解碼的灰色區塊，只留真正解出來的部分
+            var out = document.createElement('canvas');
+            out.width = c.width; out.height = usable;
+            var octx = out.getContext('2d');
+            octx.fillStyle = '#ffffff'; octx.fillRect(0, 0, out.width, out.height);
+            octx.drawImage(c, 0, 0, c.width, usable, 0, 0, c.width, usable);
+            done({ url: out.toDataURL('image/png'), partial: usable / c.height < 0.85 });
+          } catch (e) { done(null); }
+        };
+        img.onerror = function () { done(null); };
+        setTimeout(function () { done(null); }, 4000);
+        img.src = url;
+      } catch (e) { res(null); }
+    });
+  }
+
+  function allSigs() {
+    var list = [];
+    (store.checkins || []).forEach(function (c) {
+      list.push({ kind: 'checkin', sig: c.signature, name: c.name, meeting: c.meetingName, obj: c });
+    });
+    (store.records || []).forEach(function (r) {
+      if (r.chairSignature) list.push({ kind: 'chair', sig: r.chairSignature, name: r.chairName || '主持人', meeting: r.meetingName, obj: r });
+    });
+    return list;
+  }
+
+  var repairing = null;
+  function ensureRepairs() {
+    if (repairing) return repairing;
+    var todo = [];
+    allSigs().forEach(function (it) {
+      var s = it.sig;
+      if (!s || s.slice(0, 5) === 'sig1:' || isRasterOk(s)) return;
+      if (typeof s !== 'string' || s.slice(0, 11) !== 'data:image/') return;
+      var k = repairKey(s);
+      if (k in repairCache) return;
+      if (todo.indexOf(s) < 0) todo.push(s);
+    });
+    if (!todo.length) return Promise.resolve(false);
+    repairing = Promise.all(todo.map(function (s) {
+      return tryRepair(s).then(function (r) { repairCache[repairKey(s)] = r; });
+    })).then(function () {
+      repairing = null;
+      return true;
+    }).catch(function () { repairing = null; return false; });
+    return repairing;
+  }
+
+  /* ---------- 統一狀態判斷 ---------- */
+  // 回傳 'vector' | 'ok' | 'repaired' | 'partial' | 'broken' | 'empty'
+  function sigStatus(s) {
+    if (!s) return 'empty';
+    if (typeof s !== 'string') return 'broken';
+    if (s.slice(0, 5) === 'sig1:') return parseSig(s) ? 'vector' : 'broken';
+    if (isRasterOk(s)) return 'ok';
+    var r = repairCache[repairKey(s)];
+    if (r) return r.partial ? 'partial' : 'repaired';
+    return 'broken';
+  }
+  // 取得可顯示的圖片來源（找不到回 null）
+  function sigSrc(s, scale) {
+    var st = sigStatus(s);
+    if (st === 'vector') return sigToPng(s, scale || 3);
+    if (st === 'ok') return s;
+    if (st === 'repaired' || st === 'partial') return repairCache[repairKey(s)].url;
+    return null;
+  }
+
+  /* ---------- 簽名板：記錄筆畫座標 ---------- */
+  var PAD_IDS = { signCanvas: 1, chairSignCanvas: 1 };
+  function padOf(t) {
+    return (t && t.tagName === 'CANVAS' && PAD_IDS[t.id]) ? t : null;
+  }
+  function posOf(canvas, e) {
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return [
+      (e.clientX - rect.left) * (canvas.width / rect.width),
+      (e.clientY - rect.top) * (canvas.height / rect.height)
+    ];
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var c = padOf(e.target); if (!c) return;
+    var p = posOf(c, e); if (!p) return;
+    if (!c._sigStrokes) c._sigStrokes = [];
+    c._sigCur = [p];
+    c._sigStrokes.push(c._sigCur);
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    var c = padOf(e.target); if (!c || !c._sigCur) return;
+    var p = posOf(c, e); if (!p) return;
+    var prev = c._sigCur[c._sigCur.length - 1];
+    if (prev && Math.abs(p[0] - prev[0]) < 0.8 && Math.abs(p[1] - prev[1]) < 0.8) return;
+    c._sigCur.push(p);
+  }, true);
+  ['pointerup', 'pointercancel', 'pointerleave', 'pointerout'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var c = padOf(e.target); if (!c) return;
+      c._sigCur = null;
+    }, true);
   });
-};
+  function resetPad(id) {
+    var c = document.getElementById(id);
+    if (c) { c._sigStrokes = []; c._sigCur = null; }
+  }
+  var _clearSign = window.clearSign;
+  window.clearSign = function () { resetPad('signCanvas'); return _clearSign && _clearSign(); };
+  var _clearChairSign = window.clearChairSign;
+  window.clearChairSign = function () { resetPad('chairSignCanvas'); return _clearChairSign && _clearChairSign(); };
 
-// 包裝：匯出 Word 前先檢查簽名
-const _origExportDocx = window.exportDocx;
-window.exportDocx = function (recordId) {
-  const r = store.records.find(x => (x.notionId || x.id) == recordId);
-  if (r && !isValidSig(r.chairSignature)) {
-    alert('主持人簽名已損毀（舊資料被截斷），無法匯出。\n請至「主持人簽核」重新簽核後再試。');
-    return;
+  /* ---------- 覆寫 compressSignature：改輸出向量筆跡 ---------- */
+  // 取得畫布上實際墨跡的範圍，用來驗證錄到的筆畫有沒有漏
+  function inkBox(canvas) {
+    try {
+      var ctx = canvas.getContext('2d');
+      var d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (var y = 0; y < canvas.height; y++) {
+        for (var x = 0; x < canvas.width; x++) {
+          if (d[(y * canvas.width + x) * 4 + 3] > 16) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x;
+            if (y < y0) y0 = y; if (y > y1) y1 = y;
+          }
+        }
+      }
+      return x1 < 0 ? null : { x0: x0, y0: y0, x1: x1, y1: y1 };
+    } catch (e) { return null; }
   }
-  if (r) {
-    const broken = store.checkins
-      .filter(c => String(c.meetingId) === String(r.meetingId) && !isValidSig(c.signature))
-      .map(c => c.name);
-    if (broken.length && !confirm(`以下人員的簽名已損毀，Word 中會留空：\n${broken.join('、')}\n\n仍要繼續匯出嗎？`)) return;
+  function strokeBox(strokes) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0;
+    strokes.forEach(function (p) {
+      p.forEach(function (pt) {
+        n++;
+        if (pt[0] < x0) x0 = pt[0]; if (pt[0] > x1) x1 = pt[0];
+        if (pt[1] < y0) y0 = pt[1]; if (pt[1] > y1) y1 = pt[1];
+      });
+    });
+    return n ? { x0: x0, y0: y0, x1: x1, y1: y1 } : null;
   }
-  return _origExportDocx(recordId);
-};
+
+  var _rasterCompress = window.compressSignature;   // 保底用（極舊瀏覽器無 Pointer Events）
+  window.compressSignature = function (sourceCanvas) {
+    try {
+      var strokes = (sourceCanvas && sourceCanvas._sigStrokes) || [];
+      strokes = strokes.filter(function (p) { return p && p.length; });
+      if (strokes.length) {
+        // 保險：錄到的筆畫必須涵蓋畫布上看得到的墨跡（容許 8px 誤差），
+        // 否則代表有筆畫沒錄到（例如瀏覽器中途取消觸控），改走舊式圖片壓縮。
+        var ib = inkBox(sourceCanvas), sb = strokeBox(strokes), okCover = true;
+        if (ib && sb) {
+          var tol = 8;
+          okCover = (sb.x0 <= ib.x0 + tol) && (sb.y0 <= ib.y0 + tol) &&
+                    (sb.x1 >= ib.x1 - tol) && (sb.y1 >= ib.y1 - tol);
+        }
+        if (okCover) {
+          var sig = encodeStrokes(strokes, sourceCanvas.width, sourceCanvas.height);
+          if (sig && sig.length <= 1990) return sig;
+        } else {
+          console.warn('筆畫記錄不完整，改用舊式圖片壓縮');
+        }
+      }
+    } catch (e) { console.warn('向量簽名編碼失敗，改用舊式壓縮：', e.message); }
+    return _rasterCompress ? _rasterCompress(sourceCanvas) : '';
+  };
+
+  /* ---------- 覆寫：查看簽名 ---------- */
+  window.viewSign = function (sig, name) {
+    var src = sigSrc(sig, 3);
+    if (!src) {
+      alert('「' + (name || '') + '」的簽名已損毀（舊資料被 Notion 截斷且無法修復），請該人員重新簽到。');
+      return;
+    }
+    document.getElementById('signViewImg').src = src;
+    document.getElementById('signViewName').textContent =
+      name + (sigStatus(sig) === 'partial' ? '（舊資料，僅部分修復）' : '');
+    openModal('modal-sign-view');
+  };
+  window.viewSignByIdx = function (i) {
+    var c = store.checkins[i];
+    if (c) viewSign(c.signature, c.name);
+  };
+
+  /* ---------- 覆寫：簽到記錄表格 ---------- */
+  var rerendered = false;
+  window.renderCheckinRecords = function () {
+    var el = document.getElementById('checkinRecordsList');
+    if (!el) return;
+    if (!store.checkins.length) {
+      el.innerHTML = '<div class="empty-state"><div class="empty-title">尚無簽到記錄</div></div>';
+      return;
+    }
+    var bad = 0, part = 0;
+    var rows = store.checkins.map(function (c, i) {
+      var st = sigStatus(c.signature);
+      var cell;
+      if (st === 'broken' || st === 'empty') {
+        bad++;
+        cell = '<span class="badge badge-urgent" title="資料已被 Notion 截斷且無法修復，請重新簽到">⚠ 已損毀</span>';
+      } else {
+        if (st === 'partial') part++;
+        cell = '<button class="btn btn-outline btn-sm" onclick="viewSignByIdx(' + i + ')">查看</button>' +
+          (st === 'partial' ? '<span class="text-sm" style="color:var(--warn,#b26a00);margin-left:6px;">部分修復</span>' : '');
+      }
+      return '<tr><td>' + escHtml(c.meetingName) + '</td><td>' + escHtml(c.name) + '</td><td>' + escHtml(c.dept) +
+        '</td><td>' + escHtml(c.title || c.jobTitle || '') + '</td><td>' + escHtml(c.code) + '</td><td>' + c.time +
+        '</td><td style="display:flex;gap:6px;align-items:center;">' + cell +
+        '<button class="btn btn-sm" style="color:var(--danger);border:1px solid #e0aaaa;padding:5px 12px;" onclick="deleteCheckin(\'' +
+        (c.notionId || c.id) + '\')">🗑 刪除</button></td></tr>';
+    }).join('');
+
+    var bar = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+      '<button class="btn btn-outline btn-sm" onclick="sigHealthReport()">🩺 簽名健康檢查</button>' +
+      (bad ? '<span class="text-sm" style="color:var(--danger);">有 ' + bad + ' 筆簽名已損毀，需重簽</span>' : '<span class="text-sm text-muted">簽名皆正常</span>') +
+      (part ? '<span class="text-sm" style="color:#b26a00;">另有 ' + part + ' 筆僅部分修復</span>' : '') +
+      '</div>';
+
+    el.innerHTML = bar + '<table class="data-table"><thead><tr>' +
+      '<th>會議名稱</th><th>姓名</th><th>科別</th><th>職稱</th><th>員工代碼</th><th>簽到時間</th><th>簽名</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+
+    // 首次進入時在背景嘗試修復舊破圖，修好後重畫一次
+    if (!rerendered) {
+      rerendered = true;
+      ensureRepairs().then(function (changed) { if (changed) window.renderCheckinRecords(); });
+    }
+  };
+
+  /* ---------- 覆寫：紀錄詳情裡的簽名圖 ---------- */
+  var _viewRecord = window.viewRecord;
+  window.viewRecord = function (id) {
+    var out = _viewRecord(id);
+    var box = document.getElementById('recordViewContent');
+    if (box) {
+      Array.prototype.forEach.call(box.querySelectorAll('img'), function (img) {
+        var raw = img.getAttribute('src') || '';
+        if (raw.slice(0, 5) !== 'sig1:' && raw.slice(0, 11) !== 'data:image/') return;
+        var src = sigSrc(raw, 3);
+        if (src) { img.src = src; return; }
+        var d = document.createElement('div');
+        d.className = 'alert alert-error';
+        d.style.fontSize = '13px';
+        d.textContent = '簽名圖已損毀（舊資料被 Notion 截斷且無法修復），請重新簽核。';
+        img.replaceWith(d);
+      });
+    }
+    return out;
+  };
+
+  /* ---------- 覆寫：匯出 Word 前先把簽名轉成 PNG ---------- */
+  var _exportDocx = window.exportDocx;
+  window.exportDocx = async function (recordId) {
+    await ensureRepairs();
+    var r = (store.records || []).find(function (x) { return (x.notionId || x.id) == recordId; });
+    if (!r) return _exportDocx(recordId);
+
+    var chairSrc = sigSrc(r.chairSignature, 3);
+    if (!chairSrc) {
+      alert('主持人簽名已損毀或尚未簽核，無法匯出。\n請至「主持人簽核」重新簽核後再試。');
+      return;
+    }
+    var mine = (store.checkins || []).filter(function (c) { return String(c.meetingId) === String(r.meetingId); });
+    var broken = mine.filter(function (c) { return !sigSrc(c.signature, 3); }).map(function (c) { return c.name; });
+    var partial = mine.filter(function (c) { return sigStatus(c.signature) === 'partial'; }).map(function (c) { return c.name; });
+    if (sigStatus(r.chairSignature) === 'partial') partial.push((r.chairName || '主持人') + '（主持人）');
+    if (broken.length || partial.length) {
+      var msg = '';
+      if (broken.length) msg += '以下人員的簽名已損毀，Word 中會留空：\n' + broken.join('、') + '\n\n';
+      if (partial.length) msg += '以下簽名只修復了一部分（舊資料被截斷），Word 中會是殘缺的圖：\n' + partial.join('、') + '\n\n';
+      if (!confirm(msg + '仍要繼續匯出嗎？（建議請這些人重新簽名後再匯出）')) return;
+    }
+
+    // 暫時把向量／修復後的簽名換成 PNG data URL，讓原本的匯出流程可直接使用
+    var restore = [];
+    restore.push([r, 'chairSignature', r.chairSignature]);
+    r.chairSignature = chairSrc;
+    mine.forEach(function (c) {
+      var src = sigSrc(c.signature, 3);
+      restore.push([c, 'signature', c.signature]);
+      c.signature = src || '';
+    });
+    try {
+      return await _exportDocx(recordId);
+    } finally {
+      restore.forEach(function (t) { t[0][t[1]] = t[2]; });
+    }
+  };
+
+  /* ---------- 簽名健康檢查報表 ---------- */
+  window.sigHealthReport = function () {
+    var id = 'modal-sig-health';
+    var m = document.getElementById(id);
+    if (!m) {
+      m = document.createElement('div');
+      m.id = id;
+      m.className = 'modal-overlay';
+      m.innerHTML = '<div class="modal" style="max-width:640px;">' +
+        '<div class="modal-title" style="justify-content:space-between;">簽名健康檢查' +
+        '<span style="cursor:pointer;font-size:20px;font-weight:300;" onclick="closeModal(\'' + id + '\')">×</span></div>' +
+        '<div id="sigHealthBody" style="max-height:60vh;overflow:auto;"></div>' +
+        '<div class="mt-md"><button class="btn btn-outline btn-sm" onclick="closeModal(\'' + id + '\')">關閉</button></div></div>';
+      document.body.appendChild(m);
+    }
+    var body = document.getElementById('sigHealthBody');
+    body.innerHTML = '<div class="text-sm text-muted">檢查中…</div>';
+    openModal(id);
+    ensureRepairs().then(function () {
+      var items = allSigs();
+      var broken = [], partial = [], vec = 0, ok = 0;
+      items.forEach(function (it) {
+        var st = sigStatus(it.sig);
+        if (st === 'vector') vec++;
+        else if (st === 'ok' || st === 'repaired') ok++;
+        else if (st === 'partial') partial.push(it);
+        else broken.push(it);
+      });
+      function list(arr) {
+        return '<table class="data-table"><thead><tr><th>類別</th><th>會議</th><th>姓名</th></tr></thead><tbody>' +
+          arr.map(function (it) {
+            return '<tr><td>' + (it.kind === 'chair' ? '主持人簽核' : '簽到') + '</td><td>' +
+              escHtml(it.meeting || '') + '</td><td>' + escHtml(it.name || '') + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+      var html = '<div class="text-sm" style="margin-bottom:12px;line-height:1.9;">' +
+        '✅ 新版向量簽名：<b>' + vec + '</b> 筆（不會再損毀）<br>' +
+        '✅ 舊版圖片但完整：<b>' + ok + '</b> 筆<br>' +
+        '🟡 已部分修復（建議重簽）：<b>' + partial.length + '</b> 筆<br>' +
+        '❌ 無法修復，必須重簽：<b>' + broken.length + '</b> 筆</div>';
+      if (broken.length) html += '<div class="section-divider">必須重簽名單</div>' + list(broken);
+      if (partial.length) html += '<div class="section-divider">建議重簽（僅部分修復）</div>' + list(partial);
+      if (broken.length || partial.length) {
+        var txt = broken.concat(partial).map(function (it) {
+          return (it.kind === 'chair' ? '[主持人簽核] ' : '[簽到] ') + (it.meeting || '') + ' — ' + (it.name || '');
+        }).join('\n');
+        html += '<div style="margin-top:14px;"><button class="btn btn-outline btn-sm" onclick="sigCopyList()">📋 複製名單</button></div>';
+        window.__sigBrokenText = txt;
+      } else {
+        html += '<div class="alert alert-success" style="font-size:13px;">所有簽名都正常，沒有需要重簽的項目。</div>';
+      }
+      body.innerHTML = html;
+    });
+  };
+  window.sigCopyList = function () {
+    var t = window.__sigBrokenText || '';
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { alert('已複製名單'); },
+      function () { prompt('請手動複製：', t); });
+    else prompt('請手動複製：', t);
+  };
+
+  // 供 console 偵錯用
+  window.SigV2 = {
+    encode: encodeStrokes, parse: parseSig, render: renderSig, png: sigToPng,
+    status: sigStatus, src: sigSrc, repairs: repairCache, ensureRepairs: ensureRepairs
+  };
+})();
 </script>
 
 <script>
