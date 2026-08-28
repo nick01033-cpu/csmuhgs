@@ -1459,7 +1459,11 @@
 /* ============================================================
    STATE & STORAGE
 ============================================================ */
-const ADMIN_PW = 'dvc34936';
+/* 共用金鑰：需與 Cloudflare Worker 的 APP_KEY 相同。
+   它會出現在網頁原始碼中（靜態網頁無法隱藏），作用是擋掉「直接拿 Worker 網址亂打」，
+   真正的權限控管靠下面的管理員金鑰（只存在管理員腦袋與 Worker 的 ADMIN_KEY）。 */
+const APP_KEY = 'FPAd7MYK7xohFrw1aw3RtmO1UZCsa_TQ';
+let adminKey = '';   // 管理員登入後才有值，重新整理即清空
 const NOTION_URL = 'https://www.notion.so';
 const WORKER = 'https://csmuhgs-notion.nick01033.workers.dev';
 /* ── Cloudflare Worker 預期介面 ──────────────────────────────────
@@ -1524,10 +1528,9 @@ function hideGlobalLoading() {
 }
 
 async function notionFetch(method, path, body) {
-  const opts = {
-    method,
-    headers: { 'Content-Type': 'application/json' }
-  };
+  const headers = { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY };
+  if (adminKey) headers['X-Admin-Key'] = adminKey;
+  const opts = { method, headers };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(WORKER + path, opts);
   if (!res.ok) {
@@ -1555,7 +1558,7 @@ async function fetchAnnouncements() {
   store.announcements = (data.results || []).map(r => ({
     notionId: r.id,
     id: r.localId || r.id,
-    title: r.jobtitle || r.title || '',
+    title: r.jobTitle || r.jobtitle || r.title || '',
     content: r.content || '',
     level: r.level || '一般',
     author: r.author || '',
@@ -1648,7 +1651,7 @@ async function fetchCheckins() {
     name: r.name || '',
     code: r.code || '',
     dept: r.dept || '',
-    title: r.jobtitle || r.title || '',
+    title: r.jobTitle || r.jobtitle || r.title || '',
     signature: r.signature || '',
     time: r.time || ''
   }));
@@ -1776,22 +1779,37 @@ function promptAdmin() {
   setTimeout(() => document.getElementById('adminPassword').focus(), 100);
 }
 
-function verifyAdmin() {
+async function verifyAdmin() {
   const pw = document.getElementById('adminPassword').value;
-  if (pw === ADMIN_PW) {
+  const errEl = document.getElementById('admin-err');
+  errEl.style.display = 'none';
+  if (!pw) { errEl.style.display = 'flex'; return; }
+  showGlobalLoading('驗證中…');
+  try {
+    // 密碼交給 Worker 比對（ADMIN_KEY），不再寫在網頁原始碼裡
+    const res = await fetch(WORKER + '/auth/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
+      body: JSON.stringify({ key: pw })
+    });
+    if (!res.ok) { errEl.style.display = 'flex'; return; }
+    adminKey = pw;
     isAdmin = true;
     closeModal('modal-admin');
     document.getElementById('adminBadge').classList.add('show');
     document.getElementById('logoutBtn').classList.add('show');
     document.querySelectorAll('.admin-only').forEach(el => el.classList.add('show'));
     refreshAdminViews();
-  } else {
-    document.getElementById('admin-err').style.display = 'flex';
+  } catch (e) {
+    errEl.style.display = 'flex';
+  } finally {
+    hideGlobalLoading();
   }
 }
 
 function logoutAdmin() {
   isAdmin = false;
+  adminKey = '';
   document.getElementById('adminBadge').classList.remove('show');
   document.getElementById('logoutBtn').classList.remove('show');
   document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('show'));
@@ -2399,6 +2417,8 @@ async function uploadRecFile(file) {
     const url = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${WORKER}/upload`);
+      xhr.setRequestHeader('X-App-Key', APP_KEY);
+      if (adminKey) xhr.setRequestHeader('X-Admin-Key', adminKey);
 
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) {
@@ -3704,7 +3724,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   /* ---------- 舊格式（data URL）完整性檢查 ---------- */
   function isRasterOk(s) {
     if (!s || typeof s !== 'string' || s.slice(0, 11) !== 'data:image/') return false;
-    if (s.length > 2000) return false;                 // Notion 已截斷
+    if (s.length > 2000) return false;                 // 舊 Worker 時代被 Notion 截斷的殘體
     var b64 = s.split(',')[1] || '';
     if (!b64 || b64.length % 4 !== 0) return false;
     if (/[^A-Za-z0-9+/=]/.test(b64)) return false;
@@ -3910,8 +3930,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     (sb.x1 >= ib.x1 - tol) && (sb.y1 >= ib.y1 - tol);
         }
         if (okCover) {
+          // Worker 已會把長字串切成多段 rich_text 寫入 Notion，
+          // 所以即使極端複雜的簽名超過 2000 字也能安全存下（上限抓 20000）。
           var sig = encodeStrokes(strokes, sourceCanvas.width, sourceCanvas.height);
-          if (sig && sig.length <= 1990) return sig;
+          if (sig && sig.length <= 20000) return sig;
         } else {
           console.warn('筆畫記錄不完整，改用舊式圖片壓縮');
         }
