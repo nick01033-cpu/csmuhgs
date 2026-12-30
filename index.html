@@ -193,9 +193,78 @@
     #page-checkin .btn-primary, #page-record .btn-primary, #page-chair-sign .btn-primary { flex:1; min-height:48px; }
     #global-loading { bottom:84px !important; }
   }
+  /* ===== 大色塊主題 =====  藍=主色；黃=晨會／行事曆；珊瑚=午會／簽到；青綠=期刊／紀錄；紫=管理 */
+  :root { --bg:#e3ebff; --text:#0c1840; --text2:#43507a; --text3:#5a678f; --border:#d3ddf5; --border2:#b4c3e8; --surface2:#f2f6ff;
+    --accent:#0a3fd6; --accent2:#0732ad; --accent-light:#e3ebff; --accent-border:#b9ccff; --radius:12px; --radius-lg:24px;
+    --navy:#0c1f66; --yellow:#ffc93c; --coral:#ff8462; --teal:#2cc7b2; --violet:#b9a5ff; }
+  header { background:var(--navy); color:#fff; border:0; }
+  .header-subtitle { color:#bccaf7; }
+  .header-brand img { width:46px !important; height:46px !important; margin:0 !important; object-fit:cover; background:#fff; border-radius:50%; padding:0; flex-shrink:0; }
+  .btn-login, .btn-logout { color:#fff; border-color:#6b80cf; }
+  .btn-login:hover, .btn-logout:hover { background:#1b3390; color:#fff; }
+  .admin-badge { background:var(--violet); color:var(--text); }
+  nav { background:var(--navy); border:0; padding-top:12px; }
+  nav button { color:#cdd8fb; border-radius:14px; padding:9px 12px; }
+  nav button:hover { background:#1b3390; color:#fff; }
+  nav button svg { width:36px; height:36px; padding:8px; border-radius:11px; background:var(--c); color:var(--text); stroke-width:2; }
+  nav button.active { background:#fff; color:var(--text); }
+  .nav-admin { border-color:#2f479f; }
+  [data-page="announcements"] { --c:#8fb0ff; } [data-page="calendar"] { --c:var(--yellow); } [data-page="checkin"] { --c:var(--coral); } [data-page="record"] { --c:var(--teal); } .nav-admin button { --c:var(--violet); }
+  .card { border:0; box-shadow:none; }
+  .btn { border-radius:99px; } .btn-icon { border-radius:99px; }
+
+  .page-header { --c:var(--violet); background:var(--c); border-radius:var(--radius-lg); padding:22px 28px; justify-content:flex-start; gap:18px; position:relative; overflow:hidden; min-height:112px; }
+  #page-announcements .page-header { display:none; }
+  #page-calendar .page-header { --c:var(--yellow); } #page-checkin .page-header { --c:var(--coral); } #page-record .page-header { --c:var(--teal); }
+  .page-header > svg { width:60px; height:60px; padding:14px; border-radius:18px; background:var(--text); color:#fff; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .page-header > .btn { margin-left:auto; background:var(--text); }
+  .page-title { font-size:32px; } .page-desc { color:var(--text); }
+
+  #page-announcements { max-width:none; }
+  .home { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:16px; margin-bottom:16px; }
+  .hero { background:var(--accent); color:#fff; border-radius:28px; overflow:hidden; display:flex; flex-direction:column; }
+  .hero-main { padding:30px 34px; position:relative; flex:1; }
+  .hero-art { position:absolute; right:-34px; top:-34px; width:250px; height:250px; fill:none; stroke:#2b5df0; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .hero-main > :not(svg) { position:relative; }
+  .hero-day { font-size:17px; }
+  .hero-time { font-size:clamp(84px,11vw,144px); font-weight:700; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; margin:12px 0 14px -3px; }
+  .hero-foot { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:18px; }
+  .hero-name { font-size:28px; font-weight:700; line-height:1.3; } .hero-place { font-size:16px; }
+  .hero .btn { background:var(--yellow); color:var(--text); min-height:54px; padding-inline:30px; font-size:17px; }
+  .hero .btn:hover { background:#ffd76b; }
+  .week { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; background:var(--accent2); padding:10px; }
+  .week button { font:inherit; border:0; background:none; color:#fff; border-radius:18px; padding:12px; display:flex; align-items:center; gap:10px; text-align:left; cursor:pointer; }
+  .week button:hover { background:#0a3fd6; } .week button.now { background:#fff; color:var(--text); }
+  .week b { display:block; font-size:22px; line-height:1.2; } .week span { font-size:13px; } .week small { font-size:13px; display:block; }
+  .week .off { color:#b6c6fb; }
+  .kind { width:38px; height:38px; padding:8px; border-radius:12px; background:var(--k); color:var(--text); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .k-morning { --k:var(--yellow); } .k-noon { --k:var(--coral); } .k-journal { --k:var(--teal); } .k-doc { --k:#8fb0ff; }
+  .tiles { display:grid; gap:12px; }
+  .tiles button { font:inherit; font-size:19px; font-weight:700; color:var(--text); background:var(--c); border:0; border-radius:24px; padding:18px 20px; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; gap:14px; text-align:left; cursor:pointer; min-height:104px; }
+  .tiles button svg { width:38px; height:38px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .tiles button:hover { filter:brightness(1.05); }
+  .badge-meeting { background:#fff0c2; color:#5c4300; } .badge-journal { background:#cdf3ed; color:#07504a; } .badge-noon { background:#ffdcd1; color:#73230d; }
+  .badge-important { background:var(--yellow); color:var(--text); }
+  .type-selector { background:var(--accent-light); } .holistic-item, .qa-entry { background:var(--surface2); }
+  #typeBtn-case.active { background:var(--yellow); color:var(--text); } #typeBtn-journal.active { background:var(--teal); color:var(--text); }
+  .section-divider { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .section-divider::before { content:""; width:12px; height:22px; border-radius:6px; background:var(--teal); }
+  #page-chair-sign .section-divider::before, #page-admin-meeting .section-divider::before { background:#7d62f0; }
+  .cal-day.has-meeting { background:var(--k); color:var(--text); } .cal-day.has-meeting:hover { background:var(--k); filter:brightness(.95); }
+  .cal-day.today { background:var(--accent); color:#fff; } .cal-dot { display:none; } .cal-meeting-date-day { color:var(--text); }
+  #signCanvas, #chairSignCanvas { background:#fff !important; border:2px dashed #7f9bea !important; }
+
+  @media (max-width:860px) {
+    .nav-main { background:var(--navy); border:0; } .nav-main button { color:#cdd8fb; border-radius:14px; } .nav-main button svg { width:32px; height:32px; padding:6px; }
+    .nav-main button.active { background:#fff; color:var(--text); }
+    .nav-admin { background:#1b3390; } .nav-admin button { color:#fff; } .nav-admin button.active { background:var(--violet); color:var(--text); }
+    .home { grid-template-columns:minmax(0,1fr); gap:12px; } .hero-main { padding:22px 20px; } .hero-time { font-size:96px; } .hero-art { width:150px; height:150px; right:-46px; top:-46px; } .ann-title { font-size:15px; } details.announcement-item > summary { padding-inline:14px; gap:10px; } .hero-name { font-size:24px; } .hero .btn { width:100%; }
+    .week { gap:2px; padding:8px 6px; } .week button { flex-direction:column; gap:6px; padding:10px 2px; text-align:center; } .week small { display:none; }
+    .tiles { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; } .tiles button { font-size:16px; padding:14px; min-height:96px; border-radius:20px; } .tiles button svg { width:30px; height:30px; }
+    .page-header { padding:16px 18px; min-height:0; gap:14px; flex-wrap:wrap; } .page-header > svg { width:48px; height:48px; padding:11px; border-radius:15px; } .page-title { font-size:24px; } .page-header > div { flex:1; min-width:0; } .page-desc { font-size:14px; }
+  }
   @media print { nav, header { display:none; } main { margin:0; } }
 </style>
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0c1f66">
   <!-- PizZip 預先載入（匯出 Word 用） -->
   <script>
   (function() {
@@ -261,7 +330,7 @@
         <div class="page-desc">最新科內公告與通知</div>
       </div>
     </div>
-    <div class="card" id="todayCard" style="display:none;"></div>
+    <div id="todayCard" style="display:none;"></div>
     <div class="card" style="padding:0; overflow:hidden;" id="announcementList">
       <div class="empty-state">
         <div class="empty-title">目前沒有公告</div>
@@ -739,7 +808,7 @@
   <div class="page" id="page-admin-meeting">
     <div class="page-header">
       <div>
-        <div class="page-title">管理會議場次</div>
+        <div class="page-title">管理會議</div>
         <div class="page-desc">建立與管理會議場次</div>
       </div>
       <button class="btn btn-primary btn-sm" onclick="openMeetingModal()">＋ 建立場次</button>
@@ -1426,19 +1495,46 @@ function closeModal(id) { document.getElementById(id).classList.remove('show'); 
 /* ============================================================
    ANNOUNCEMENTS
 ============================================================ */
+/* 會議種類的圖示：太陽=晨會、餐具=午會、書本=期刊 */
+const KIND_ICON = {
+  morning: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  noon: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 005 0V3M7 11v10M17 21v-7M17 14c-2 0-3-2-3-5s1.5-6 3-6z"/>',
+  journal: '<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V19.5"/>',
+  doc: '<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>'
+};
+function kindIcon(k) { return `<svg class="kind k-${k}" viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k]}</svg>`; }
+function navIcon(page) { return document.querySelector(`#mainNav [data-page="${page}"] svg`).outerHTML; }
+
 function renderToday() {
-  const el = document.getElementById('todayCard'), now = todayTW();
-  const list = store.meetings.filter(m => m.date >= now).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  const today = list.filter(m => m.date === now), show = today.length ? today : list.slice(0, 1);
-  el.style.display = show.length ? 'block' : 'none';
-  el.innerHTML = show.map(m => {
-    const d = new Date(m.date + 'T00:00:00');
-    return `<div class="today-card"><div style="flex:1;min-width:180px;">
-      <div class="today-label">${today.length ? '今天的會議' : '下一場會議'}</div>
-      <div class="today-name">${escHtml(m.name)}</div>
-      <div class="today-meta">${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）${m.start || ''}${m.end ? '–' + m.end : ''}${m.location ? '・' + escHtml(m.location) : ''}</div></div>
-      ${today.length ? `<button class="btn btn-primary" onclick="goCheckin('${escHtml(m.notionId || m.id)}')">前往簽到</button>` : ''}</div>`;
-  }).join('');
+  const el = document.getElementById('todayCard'), now = todayTW(), clock = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16), WD = '日一二三四五六';
+  const day = s => new Date(s + 'T00:00:00Z'), short = m => m.name.trim().replace('一般外科', '').replace('討論會', '') || m.name;
+  const list = [...store.meetings].filter(m => m.date).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const today = list.filter(m => m.date === now), main = today.find(m => !m.end || m.end > clock) || today[today.length - 1] || list.find(m => m.date > now), isToday = !!main && main.date === now;
+  const label = s => `${day(s).getUTCMonth() + 1} 月 ${day(s).getUTCDate()} 日 週${WD[day(s).getUTCDay()]}`;
+  // 本週一到週五；週末顯示下一週
+  const d0 = day(now), w = d0.getUTCDay(); d0.setUTCDate(d0.getUTCDate() + (w === 0 ? 1 : w === 6 ? 2 : 1 - w));
+  const week = [0, 1, 2, 3, 4].map(n => { const d = new Date(d0); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); });
+  const others = today.filter(m => m !== main);
+  el.style.display = 'block';
+  el.innerHTML = `<div class="home"><section class="hero"><div class="hero-main">
+      ${main ? `<svg class="hero-art" viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[mpKind(main)]}</svg>
+      <div class="hero-day">${isToday ? '今天' : '下一場'}，${label(main.date)}</div>
+      <div class="hero-time">${escHtml(main.start || '今天')}</div>
+      <div class="hero-foot"><div><div class="hero-name">${escHtml(main.name)}</div>
+        <div class="hero-place">${main.end ? escHtml(main.end) + ' 結束' : ''}${main.location ? (main.end ? '，' : '') + escHtml(main.location) : ''}</div>
+        ${others.length ? `<div class="hero-place">今天另有：${others.map(m => escHtml(m.start + ' ' + short(m))).join('、')}</div>` : ''}</div>
+        ${isToday ? `<button class="btn" onclick="goCheckin('${escHtml(main.notionId || main.id)}')">前往簽到</button>` : ''}</div>`
+      : '<div class="hero-day">' + label(now) + '</div><div class="hero-name" style="margin-top:16px;">目前沒有排定的會議</div>'}
+    </div><div class="week">${week.map(k => { const ms = list.filter(m => m.date === k), d = day(k);
+      return `<button class="${k === now ? 'now' : ''}${ms.length ? '' : ' off'}" onclick="goCalendar('${k}')" aria-label="${label(k)}，${ms.length ? ms.map(m => escHtml(m.start + ' ' + short(m))).join('、') : '無會議'}">
+        ${ms.length ? kindIcon(mpKind(ms[0])) : ''}<div><span>週${WD[d.getUTCDay()]}</span><b>${d.getUTCDate()}</b><small>${ms.length ? ms.map(m => escHtml(m.start + ' ' + short(m))).join('<br>') : '無會議'}</small></div></button>`; }).join('')}</div></section>
+    <div class="tiles"><button data-page="checkin" onclick="showPage('checkin')">${navIcon('checkin')}電子簽到</button>
+      <button data-page="record" onclick="showPage('record')">${navIcon('record')}填寫紀錄</button>
+      <button data-page="calendar" onclick="showPage('calendar')">${navIcon('calendar')}行事曆</button></div></div>`;
+}
+function goCalendar(date) {
+  [calYear, calMonth] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1];
+  showPage('calendar');
 }
 function goCheckin(id) {
   showPage('checkin');
@@ -1463,7 +1559,7 @@ function renderAnnouncements() {
     const barClass = a.level === '緊急' ? 'urgent-bar' : a.level === '重要' ? 'important-bar' : '';
     const pinnedBadge = a.pinned ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);font-weight:500;">置頂</span>' : '';
     return `<details class="announcement-item" ${n === 0 || a.pinned ? 'open' : ''}>
-      <summary><div class="ann-title">${escHtml(a.title)}<div class="ann-meta">${a.date}${a.author ? '・' + escHtml(a.author) : ''}</div></div>
+      <summary>${kindIcon('doc')}<div class="ann-title">${escHtml(a.title)}<div class="ann-meta">${a.date}${a.author ? '・' + escHtml(a.author) : ''}</div></div>
         ${pinnedBadge}${a.level === '一般' ? '' : `<span class="badge ${badgeClass}">${escHtml(a.level)}</span>`}</summary>
       <div class="ann-body">
       ${(() => { let text=a.content,img='',att='',attName=''; try{const p=JSON.parse(a.content);text=p.text||'';img=p.image||'';att=p.attachment||'';attName=p.attachmentName||'';}catch(e){} return `${text.trim() === a.title.trim() ? '' : `<div class="ann-content" style="white-space:pre-wrap;">${autoLink(text)}</div>`}${img ? renderImgHtml(img) : ''}${att?`<div style="margin-top:8px;"><a href="${escHtml(att)}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;color:var(--primary);text-decoration:none;">${escHtml(attName||'附件')}</a></div>`:''}`;})()}
@@ -1597,8 +1693,9 @@ function renderAdminMeetings() {
   }
   const sorted = [...store.meetings].sort((a,b) => new Date(b.date) - new Date(a.date));
   el.innerHTML = sorted.map((m, i) => {
-    const bc = m.type === '病例討論會' ? 'badge-meeting' : 'badge-journal';
+    const bc = 'badge-' + { journal: 'journal', noon: 'noon', morning: 'meeting' }[mpKind(m)];
     return `<div class="meeting-item">
+      ${kindIcon(mpKind(m))}
       <div class="meeting-left">
         <div class="meeting-name">${escHtml(m.name)}</div>
         <div class="meeting-meta">${m.date}${m.start?' '+m.start:''}${m.end?'–'+m.end:''}${m.location ? ' · '+escHtml(m.location) : ''}</div>
@@ -3343,7 +3440,7 @@ function renderCalendar() {
     const hasMeeting = meetingDates[d];
     let cls = 'cal-day';
     if (isToday) cls += ' today';
-    if (hasMeeting) cls += ' has-meeting';
+    if (hasMeeting) cls += ' has-meeting k-' + mpKind(hasMeeting[0]);
     html += `<div class="${cls}"${hasMeeting ? ` onclick="document.getElementById('cal-d${d}').scrollIntoView({behavior:'smooth',block:'center'})"` : ''}>${d}${hasMeeting ? '<div class="cal-dot"></div>' : ''}</div>`;
   }
 
@@ -3366,9 +3463,10 @@ function renderCalendar() {
         <div class="cal-meeting-date-day">${d.getDate()}</div>
         <div class="cal-meeting-date-month">週${'日一二三四五六'[d.getDay()]}</div>
       </div>
+      ${kindIcon(mpKind(m))}
       <div style="flex:1;">
         <div style="font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;">
-          ${escHtml(m.name)}<span class="badge ${m.type === '期刊討論會' ? 'badge-journal' : 'badge-meeting'}">${escHtml(m.type)}</span>
+          ${escHtml(m.name)}<span class="badge badge-${{ journal: 'journal', noon: 'noon', morning: 'meeting' }[mpKind(m)]}">${escHtml(m.type)}</span>
         </div>
         <div style="font-size:14px;color:var(--text2);">
           ${m.start?`${m.start}${m.end?'–'+m.end:''}`:''} ${m.location?`· ${escHtml(m.location)}`:''}
@@ -3403,6 +3501,7 @@ function showAlert(el, type, msg) {
    INIT
 ============================================================ */
 document.addEventListener('DOMContentLoaded', async () => {
+  document.querySelectorAll('.page-header').forEach(e => e.insertAdjacentHTML('afterbegin', navIcon(e.parentElement.id.slice(5))));
   initCanvas();
   document.getElementById('rec-date').value = todayTW();
 
