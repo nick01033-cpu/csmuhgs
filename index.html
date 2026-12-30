@@ -919,7 +919,12 @@
     <div class="card" style="margin-bottom:1rem;">
       <div class="form-group" style="margin-bottom:0;">
         <label>載入既有紀錄來編輯</label>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div id="load-record-locked" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="password" id="view-password" placeholder="輸入科內密碼" autocomplete="off" style="flex:1;min-width:160px;" onkeydown="if(event.key==='Enter')unlockRecords()">
+          <button class="btn btn-outline btn-sm" onclick="unlockRecords()">顯示紀錄</button>
+          <div class="text-sm text-muted" style="width:100%;">填寫新紀錄不需要密碼。<span id="view-err" style="color:var(--danger);"></span></div>
+        </div>
+        <div id="load-record-open" style="display:none;gap:8px;align-items:center;">
           <select id="load-record-select" style="flex:1;">
             <option value="">— 選擇要編輯的紀錄 —</option>
           </select>
@@ -1481,6 +1486,44 @@ const WORKER = 'https://csmuhgs-notion.nick01033.workers.dev';
    records       → DB#5 會議紀錄   欄位: no, meetingId, meetingName, recorder, content(JSON), chairSignature, chairName, chairNote, chairTime, time, localId
    ──────────────────────────────────────────────────────────── */
 
+// 台灣今天的日期。toISOString() 是國際標準時間，早上 8 點前會變成昨天
+function todayTW() { return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); }
+
+let viewKey = '';    // 科內密碼，輸入後才有值，重新整理即清空
+function canView() { return isAdmin || !!viewKey; }
+
+// 存在瀏覽器的備份只留公開資料，不留會議紀錄（病人資料）與簽名
+function publicStore() {
+  return { persons: store.persons, announcements: store.announcements, meetings: store.meetings, checkins: [], records: [] };
+}
+
+// 登入或登出後重新讀取簽到與會議紀錄；後台依權限決定給多少內容
+async function reloadPrivate() {
+  store.checkins = []; store.records = [];
+  await Promise.all([fetchCheckins(), fetchRecords()]);
+}
+
+async function unlockRecords() {
+  const input = document.getElementById('view-password'), err = document.getElementById('view-err');
+  err.textContent = '';
+  if (!input.value) { err.textContent = '請輸入科內密碼'; return; }
+  showGlobalLoading('驗證中…');
+  try {
+    const res = await fetch(WORKER + '/auth/view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
+      body: JSON.stringify({ key: input.value })
+    });
+    if (!res.ok) { err.textContent = res.status === 401 ? '密碼錯誤' : '暫時無法驗證，請稍後再試'; return; }
+    viewKey = input.value;
+    input.value = '';
+    await reloadPrivate();
+    populateLoadRecordSelect();
+  } catch (e) {
+    err.textContent = '連線失敗，請稍後再試';
+  } finally { hideGlobalLoading(); }
+}
+
 let isAdmin = false;
 let currentMeetingType = 'case';
 
@@ -1530,6 +1573,7 @@ function hideGlobalLoading() {
 async function notionFetch(method, path, body) {
   const headers = { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY };
   if (adminKey) headers['X-Admin-Key'] = adminKey;
+  if (viewKey) headers['X-View-Key'] = viewKey;
   const opts = { method, headers };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(WORKER + path, opts);
@@ -1612,7 +1656,8 @@ async function fetchMeetings() {
     location: r.location || '',
     chair: r.chair || '',
     speaker: r.speaker || '',
-    recorder: r.recorder || ''
+    recorder: r.recorder || '',
+    attendees: r.attendees || ''
   }));
 }
 
@@ -1756,13 +1801,13 @@ async function loadAllFromNotion() {
   } finally {
     hideGlobalLoading();
     // 同步快取到 localStorage 作備份
-    try { localStorage.setItem('csmuhgs_data', JSON.stringify(store)); } catch(e) {}
+    try { localStorage.setItem('csmuhgs_data', JSON.stringify(publicStore())); } catch(e) {}
   }
 }
 
 // 保留 saveStore 作向下相容（現在只更新本機備份快取）
 function saveStore() {
-  try { localStorage.setItem('csmuhgs_data', JSON.stringify(store)); } catch(e){}
+  try { localStorage.setItem('csmuhgs_data', JSON.stringify(publicStore())); } catch(e){}
 }
 function loadStore() {
   // 舊版相容，現在改用 loadAllFromNotion()
@@ -1795,6 +1840,7 @@ async function verifyAdmin() {
     if (!res.ok) { errEl.style.display = 'flex'; return; }
     adminKey = pw;
     isAdmin = true;
+    await reloadPrivate();
     closeModal('modal-admin');
     document.getElementById('adminBadge').classList.add('show');
     document.getElementById('logoutBtn').classList.add('show');
@@ -1810,6 +1856,8 @@ async function verifyAdmin() {
 function logoutAdmin() {
   isAdmin = false;
   adminKey = '';
+  viewKey = '';
+  reloadPrivate().catch(e => console.error(e));
   document.getElementById('adminBadge').classList.remove('show');
   document.getElementById('logoutBtn').classList.remove('show');
   document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('show'));
@@ -1928,7 +1976,7 @@ async function saveAnnouncement() {
     }),
     level: document.getElementById('ann-level').value,
     author: document.getElementById('ann-author').value.trim(),
-    date: new Date().toISOString().slice(0,10),
+    date: todayTW(),
     pinned: document.getElementById('ann-pinned').checked
   };
   closeModal('modal-announce');
@@ -1979,7 +2027,7 @@ function openAnnounceModal() {
    MEETINGS
 ============================================================ */
 function openMeetingModal() {
-  document.getElementById('m-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('m-date').value = todayTW();
   openModal('modal-meeting');
 }
 
@@ -2066,7 +2114,7 @@ function populateCheckinSelects() {
   const ns = document.getElementById('checkin-name');
 
   // 只顯示今天的會議
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayTW();
   const todayMeetings = store.meetings.filter(m => m.date === today);
 
   ms.innerHTML = '<option value="">— 請選擇會議 —</option>' +
@@ -2789,6 +2837,9 @@ function loadChairRecord() {
 function populateLoadRecordSelect() {
   const sel = document.getElementById('load-record-select');
   if (!sel) return;
+  document.getElementById('load-record-locked').style.display = canView() ? 'none' : 'flex';
+  document.getElementById('load-record-open').style.display = canView() ? 'flex' : 'none';
+  if (!canView()) { sel.innerHTML = ''; return; }
   sel.innerHTML = '<option value="">— 選擇要編輯的紀錄 —</option>' +
     store.records.map(r => `<option value="${r.notionId||r.id}">${r.no} ${escHtml(r.meetingName)}（${r.content.type}）${r.chairSignature ? ' ✓已簽核' : ''}</option>`).join('');
 }
@@ -3532,7 +3583,7 @@ function showAlert(el, type, msg) {
 ============================================================ */
 document.addEventListener('DOMContentLoaded', async () => {
   initCanvas();
-  document.getElementById('rec-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('rec-date').value = todayTW();
 
   // 從 Notion 載入所有資料
   await loadAllFromNotion();
@@ -4223,7 +4274,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     } finally {
       hideGlobalLoading();
-      try { localStorage.setItem('csmuhgs_data', JSON.stringify(store)); } catch (e) {}
+      try { localStorage.setItem('csmuhgs_data', JSON.stringify(publicStore())); } catch (e) {}
     }
   };
 
