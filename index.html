@@ -5,751 +5,197 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>一般外科 教學事務系統 — CSMUHGS</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;600&display=swap');
-
   :root {
-    --bg: #f0f2f5;
-    --surface: #ffffff;
-    --surface2: #f8f9fa;
-    --border: #e5e7eb;
-    --border2: #d1d5db;
-    --text: #111827;
-    --text2: #6b7280;
-    --text3: #9ca3af;
-    --accent: #003087;
-    --accent2: #001f5b;
-    --accent-light: #eff6ff;
-    --accent-border: #bfdbfe;
-    --orange: #e85d04;
-    --orange-light: #fff7ed;
-    --danger: #c1121f;
-    --danger-light: #fef2f2;
-    --warn: #92400e;
-    --warn-light: #fef3c7;
-    --info: #1d4ed8;
-    --info-light: #eff6ff;
-    --radius: 6px;
-    --radius-lg: 10px;
-    --shadow: 0 1px 3px rgba(0,0,0,0.08);
-    --shadow-md: 0 4px 16px rgba(0,0,0,0.1);
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    font-family: 'Noto Sans TC', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    font-size: 15px;
-    line-height: 1.6;
-  }
-
-  /* === HEADER === */
-  header {
-    background: linear-gradient(135deg, #003087 0%, #001f5b 100%);
-    color: #fff;
-    padding: 0 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 72px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    box-shadow: 0 2px 12px rgba(0,48,135,0.3);
-  }
-
-  .header-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .header-logo {
-    width: 36px;
-    height: 36px;
-    background: rgba(255,255,255,0.15);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-  }
-
-  .header-title {
-    font-size: 16px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-  }
-
-  .header-subtitle {
-    font-size: 11px;
-    opacity: 0.7;
-    letter-spacing: 0.06em;
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .admin-badge {
-    background: rgba(255,255,255,0.2);
-    border: 1px solid rgba(255,255,255,0.3);
-    color: #fff;
-    font-size: 12px;
-    padding: 4px 10px;
-    border-radius: 20px;
-    display: none;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .admin-badge.show { display: flex; }
-
-  .btn-logout {
-    background: rgba(255,255,255,0.1);
-    border: 1px solid rgba(255,255,255,0.25);
-    color: rgba(255,255,255,0.85);
-    font-size: 12px;
-    padding: 5px 12px;
-    border-radius: var(--radius);
-    cursor: pointer;
-    display: none;
-    font-family: inherit;
-    transition: background 0.2s;
-  }
-
-  .btn-logout.show { display: block; }
-  .btn-logout:hover { background: rgba(255,255,255,0.2); }
-
-  /* === NAV === */
-  nav {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 0 2rem;
-    display: flex;
-    gap: 0;
-    overflow-x: auto;
-  }
-
-  nav a {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 14px 18px;
-    text-decoration: none;
-    color: var(--text2);
-    font-size: 14px;
-    font-weight: 400;
-    border-bottom: 2px solid transparent;
-    white-space: nowrap;
-    transition: color 0.2s, border-color 0.2s;
-    cursor: pointer;
-  }
-
-  nav a:hover { color: var(--text); }
-  nav a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
-  nav a.admin-only { display: none; }
-  nav a.admin-only.show { display: flex; }
-
-  /* === LAYOUT === */
-  main {
-    max-width: 900px;
-    margin: 0 auto;
-    padding: 2rem 1.5rem;
-  }
-
-  .page { display: none; }
-  .page.active { display: block; }
-
-  /* === CARDS === */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 1.5rem;
-    margin-bottom: 1rem;
-    box-shadow: var(--shadow);
-  }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .card-title {
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .page-header {
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .page-title {
-    font-size: 22px;
-    font-weight: 500;
-    color: var(--text);
-  }
-
-  .page-desc {
-    font-size: 13px;
-    color: var(--text2);
-    margin-top: 2px;
-  }
-
-  /* === BADGES === */
-  .badge {
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-weight: 500;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .badge-normal { background: var(--surface2); color: var(--text2); }
-  .badge-important { background: var(--warn-light); color: var(--warn); border: 1px solid #e8d090; }
-  .badge-urgent { background: var(--danger-light); color: var(--danger); border: 1px solid #e0aaaa; }
-  .badge-meeting { background: var(--info-light); color: var(--info); }
-  .badge-journal { background: var(--accent-light); color: var(--accent); }
-
-  /* === ANNOUNCEMENTS === */
-  .announcement-item {
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--border);
-    transition: background 0.15s;
-  }
-
-  .announcement-item:last-child { border-bottom: none; }
-  .announcement-item:hover { background: var(--surface2); }
-
-  .ann-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 4px;
-  }
-
-  .ann-title {
-    font-weight: 500;
-    font-size: 15px;
-    color: var(--text);
-    flex: 1;
-  }
-
-  .ann-meta {
-    font-size: 12px;
-    color: var(--text3);
-  }
-
-  .ann-content {
-    font-size: 14px;
-    color: var(--text2);
-    line-height: 1.6;
-    margin-top: 4px;
-  }
-
-  .urgent-bar {
-    border-left: 3px solid #c0392b;
-  }
-
-  .important-bar {
-    border-left: 3px solid #d4a820;
-  }
-
-  /* === FORM === */
-  .form-group {
-    margin-bottom: 1.25rem;
-  }
-
-  .form-group label {
-    display: block;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text2);
-    margin-bottom: 5px;
-    letter-spacing: 0.02em;
-  }
-
-  .form-group label.required::after {
-    content: ' *';
-    color: var(--danger);
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-  }
-
-  .form-row-3 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 1rem;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
-    width: 100%;
-    padding: 8px 12px;
-    border: 1px solid var(--border2);
-    border-radius: var(--radius);
-    font-family: 'Noto Sans TC', sans-serif;
-    font-size: 14px;
-    color: var(--text);
-    background: var(--surface);
-    transition: border-color 0.2s, box-shadow 0.2s;
-    appearance: none;
-    -webkit-appearance: none;
-  }
-
-  input[type="checkbox"], input[type="radio"] {
-    width: auto;
-    padding: 0;
-  }
-
-  input:focus, select:focus, textarea:focus {
-    outline: none;
-    border-color: var(--accent2);
-    box-shadow: 0 0 0 3px rgba(61, 122, 85, 0.1);
-  }
-
-  textarea {
-    resize: vertical;
-    min-height: 80px;
-    line-height: 1.6;
-  }
-
-  select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b6660' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    padding-right: 30px;
-  }
-
-  .section-divider {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 0.75rem 0 0.5rem;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 1rem;
-  }
-
-  /* === BUTTONS === */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 18px;
-    border-radius: var(--radius);
-    font-family: 'Noto Sans TC', sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
-    border: 1px solid transparent;
-    text-decoration: none;
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: #fff;
-    border-color: var(--accent);
-  }
-
-  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); }
-
-  .btn-outline {
-    background: transparent;
-    color: var(--text2);
-    border-color: var(--border2);
-  }
-
-  .btn-outline:hover { background: var(--surface2); color: var(--text); }
-
-  .btn-danger {
-    background: #c0392b;
-    color: #fff;
-    border-color: #c0392b;
-  }
-
-  .btn-danger:hover { background: #a93226; }
-
-  .btn-sm {
-    padding: 5px 12px;
-    font-size: 13px;
-  }
-
-  .btn-icon {
-    padding: 6px;
-    border-radius: var(--radius);
-    background: transparent;
-    border: 1px solid var(--border);
-    cursor: pointer;
-    color: var(--text2);
-    display: inline-flex;
-    align-items: center;
-    font-size: 16px;
-    transition: all 0.2s;
-  }
-
-  .btn-icon:hover { background: var(--surface2); color: var(--text); }
-
-  /* === SIGNATURE === */
-  #signCanvas {
-    border: 1.5px dashed var(--border2);
-    border-radius: var(--radius);
-    background: #fafaf8;
-    cursor: crosshair;
-    display: block;
-    touch-action: none;
-  }
-
-  .sign-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-    align-items: center;
-  }
-
-  /* === MEETING LIST === */
-  .meeting-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 1.25rem;
-    border-bottom: 1px solid var(--border);
-    transition: background 0.15s;
-    cursor: pointer;
-    gap: 1rem;
-  }
-
-  .meeting-item:last-child { border-bottom: none; }
-  .meeting-item:hover { background: var(--surface2); }
-
-  .meeting-left { flex: 1; }
-  .meeting-name { font-weight: 500; font-size: 15px; }
-  .meeting-meta { font-size: 13px; color: var(--text2); margin-top: 2px; }
-
-  /* === CHECKLIST === */
-  .checklist-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 14px;
-  }
-
-  .checklist-item:last-child { border-bottom: none; }
-
-  .checklist-item input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-    cursor: pointer;
-  }
-
-  /* === TABLE === */
-  .data-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-
-  .data-table th {
-    background: var(--surface2);
-    padding: 9px 12px;
-    text-align: left;
-    font-weight: 500;
-    color: var(--text2);
-    font-size: 12px;
-    letter-spacing: 0.03em;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .data-table td {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-    vertical-align: middle;
-  }
-
-  .data-table tr:last-child td { border-bottom: none; }
-  .data-table tr:hover td { background: var(--surface2); }
-
-  /* === MODAL === */
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.45);
-    z-index: 200;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-  }
-
-  .modal-overlay.show { display: flex; }
-
-  .modal {
-    background: var(--surface);
-    border-radius: var(--radius-lg);
-    padding: 1.75rem;
-    width: 100%;
-    max-width: 480px;
-    box-shadow: var(--shadow-md);
-    max-height: 90vh;
-    overflow-y: auto;
-  }
-
-  .modal-title {
-    font-size: 17px;
-    font-weight: 500;
-    margin-bottom: 1.25rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  /* === ALERT === */
-  .alert {
-    padding: 10px 14px;
-    border-radius: var(--radius);
-    font-size: 13px;
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .alert-success { background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent-border); }
-  .alert-error { background: var(--danger-light); color: var(--danger); border: 1px solid #e0aaaa; }
-  .alert-info { background: var(--info-light); color: var(--info); border: 1px solid #a8c4d8; }
-  .alert-warn { background: var(--warn-light); color: var(--warn); border: 1px solid #e8d090; }
-
-  /* === TAGS === */
-  .tag-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 6px;
-  }
-
-  .tag {
-    font-size: 12px;
-    padding: 3px 9px;
-    border-radius: 12px;
-    background: var(--surface2);
-    color: var(--text2);
-    border: 1px solid var(--border);
-  }
-
-  /* === EMPTY === */
-  .empty-state {
-    text-align: center;
-    padding: 3rem 1.5rem;
-    color: var(--text3);
-  }
-
-  .empty-icon { font-size: 40px; margin-bottom: 0.75rem; opacity: 0.4; }
-  .empty-title { font-size: 15px; font-weight: 500; color: var(--text2); margin-bottom: 4px; }
-  .empty-desc { font-size: 13px; }
-
-  /* === PERSON SELECTOR === */
-  .person-info-box {
-    background: var(--accent-light);
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius);
-    padding: 10px 14px;
-    margin-top: 8px;
-    display: none;
-  }
-
-  .person-info-box.show { display: block; }
-
-  .person-info-row {
-    display: flex;
-    gap: 1.5rem;
-    font-size: 13px;
-    color: var(--accent);
-  }
-
-  .person-info-label { font-weight: 500; }
-
-  /* === TYPE SELECTOR === */
-  .type-selector {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 1.25rem;
-  }
-
-  .type-btn {
-    flex: 1;
-    padding: 10px;
-    border: 1.5px solid var(--border2);
-    border-radius: var(--radius);
-    background: var(--surface);
-    cursor: pointer;
-    font-family: 'Noto Sans TC', sans-serif;
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text2);
-    text-align: center;
-    transition: all 0.2s;
-  }
-
-  .type-btn.active {
-    border-color: var(--accent);
-    background: var(--accent-light);
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  /* === HOLISTIC CARE === */
-  .holistic-item {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 14px;
-    margin-bottom: 10px;
-  }
-
-  .holistic-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-    margin-bottom: 2px;
-  }
-
-  .holistic-desc {
-    font-size: 12px;
-    color: var(--text3);
-    margin-bottom: 8px;
-  }
-
-  .checkbox-group {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-bottom: 8px;
-  }
-
-  .cb-label {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 13px;
-    color: var(--text2);
-    cursor: pointer;
-    padding: 2px 0;
-  }
-
-  .cb-label input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
-    flex-shrink: 0;
-    cursor: pointer;
-    accent-color: var(--accent);
-  }
-
-  .cb-label:hover { color: var(--text); }
-
-  .holistic-item textarea {
-    background: var(--surface);
-    margin-top: 4px;
-    min-height: 56px;
-  }
-
-  /* 行事曆 */
-  .cal-day-label { text-align:center; font-size:11px; color:var(--text3); padding:4px 0; font-weight:500; }
-  .cal-day { text-align:center; padding:4px 2px; font-size:13px; color:var(--text); border-radius:6px; cursor:default; min-height:32px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:2px; }
-  .cal-day.has-meeting { font-weight:600; color:var(--accent); cursor:pointer; }
-  .cal-day.has-meeting:hover { background:var(--accent-light); }
-  .cal-day.today { background:var(--accent-light); color:var(--accent); font-weight:700; border-radius:50%; }
-  .cal-day.other-month { color:var(--text3); }
-  .cal-dot { width:5px; height:5px; border-radius:50%; background:var(--orange); }
-  .cal-meeting-item { display:flex; gap:10px; align-items:flex-start; padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:6px; }
-  .cal-meeting-date { min-width:40px; text-align:center; background:var(--accent-light); border-radius:6px; padding:6px 4px; }
-  .cal-meeting-date-day { font-size:18px; font-weight:700; color:var(--accent); line-height:1; }
-  .cal-meeting-date-month { font-size:10px; color:var(--text2); margin-top:2px; }
-
-  /* === QA === */
-  .qa-entry {
-    background: var(--surface2);
-    border-radius: var(--radius);
-    padding: 10px 12px;
-    margin-bottom: 8px;
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-  }
-
-  .qa-label {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--accent);
-    min-width: 16px;
-    padding-top: 1px;
-  }
-
-  .qa-entry textarea {
-    background: transparent;
-    border: none;
-    padding: 0;
-    font-size: 13px;
-    min-height: 40px;
-    box-shadow: none !important;
-  }
-
-  .qa-entry textarea:focus { border: none; outline: none; }
-
-  /* === UTILS === */
-  .flex { display: flex; }
-  .flex-center { display: flex; align-items: center; }
-  .flex-between { display: flex; align-items: center; justify-content: space-between; }
-  .gap-sm { gap: 8px; }
-  .gap-md { gap: 12px; }
-  .mt-sm { margin-top: 8px; }
-  .mt-md { margin-top: 16px; }
-  .text-sm { font-size: 13px; }
-  .text-muted { color: var(--text2); }
-  .text-center { text-align: center; }
-
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
-
-  @media (max-width: 600px) {
-    main { padding: 1rem; }
-    .form-row, .form-row-3 { grid-template-columns: 1fr; }
-    nav a { padding: 12px 12px; font-size: 13px; }
-    header { padding: 0 1rem; }
-    .header-title { font-size: 14px; }
-  }
+    --bg:#f5f7fb; --surface:#fff; --surface2:#f7f9fc; --border:#e3e8f0; --border2:#cbd4e1;
+    --text:#0f1c33; --text2:#526079; --text3:#6b7890;
+    --accent:#1450b8; --accent2:#0d3c8f; --accent-light:#ebf2fe; --accent-border:#c3d7fa; --primary:var(--accent); --orange:var(--accent);
+    --danger:#b42318; --danger-light:#fef3f2; --warn:#8a4b08; --warn-light:#fff6e5; --info:#1450b8; --info-light:#ebf2fe;
+    --radius:10px; --radius-lg:16px; --shadow:0 1px 2px rgba(15,28,51,.04); --shadow-md:0 16px 48px rgba(15,28,51,.18);
+    --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei UI","Microsoft JhengHei",sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--font); background:var(--bg); color:var(--text); min-height:100vh; font-size:16px; line-height:1.6; -webkit-text-size-adjust:100%; }
+  button { font-family:inherit; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  header { background:var(--surface); border-bottom:1px solid var(--border); height:64px; padding:0 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; position:sticky; top:0; z-index:100; }
+  .header-brand { display:flex; align-items:center; gap:12px; user-select:none; min-width:0; }
+  .header-title { font-size:16px; font-weight:700; line-height:1.3; }
+  .header-subtitle { font-size:13px; color:var(--text2); line-height:1.3; }
+  .header-right { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+  .admin-badge { display:none; background:var(--accent-light); color:var(--accent); font-size:13px; font-weight:600; padding:4px 12px; border-radius:99px; white-space:nowrap; }
+  .admin-badge.show { display:block; }
+  .btn-logout, .btn-login { background:none; border:1px solid var(--border2); color:var(--text2); font-size:14px; padding:6px 14px; border-radius:99px; cursor:pointer; white-space:nowrap; }
+  .btn-logout { display:none; }
+  .btn-logout.show { display:block; }
+  .btn-logout.show + .btn-login { display:none; }
+  .btn-logout:hover, .btn-login:hover { background:var(--surface2); color:var(--text); }
+
+  /* 功能列：電腦在左側；手機常用四項在底部、管理功能在上方橫列 */
+  .admin-only { display:none; }
+  .admin-only.show { display:flex; }
+  nav { position:fixed; top:64px; left:0; bottom:0; width:220px; padding:20px 12px; background:var(--surface); border-right:1px solid var(--border); overflow-y:auto; z-index:90; }
+  .nav-main, .nav-admin { flex-direction:column; gap:4px; }
+  .nav-main { display:flex; }
+  .nav-admin { margin-top:16px; padding-top:16px; border-top:1px solid var(--border); }
+  nav button { display:flex; align-items:center; gap:12px; width:100%; padding:11px 14px; border:0; border-radius:var(--radius); background:none; color:var(--text2); font-size:15px; text-align:left; cursor:pointer; white-space:nowrap; }
+  nav button svg { width:20px; height:20px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  nav button:hover { background:var(--surface2); color:var(--text); }
+  nav button.active { background:var(--accent-light); color:var(--accent); font-weight:700; }
+  main { max-width:1140px; margin-left:220px; padding:32px 40px 64px; }
+  #page-checkin, #page-record, #page-chair-sign, #page-announcements { max-width:760px; }
+
+  .page { display:none; }
+  .page.active { display:block; }
+  .page-header { margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .page-title { font-size:26px; font-weight:700; line-height:1.3; }
+  .page-desc { font-size:15px; color:var(--text2); margin-top:4px; }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:24px; margin-bottom:16px; box-shadow:var(--shadow); }
+  .card-header { margin-bottom:12px; }
+  .card-title { font-size:18px; font-weight:700; }
+
+  .today-card { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .today-card + .today-card { margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+  .today-label { font-size:13px; font-weight:700; color:var(--accent); }
+  .today-name { font-size:18px; font-weight:700; }
+  .today-meta { font-size:14px; color:var(--text2); }
+
+  .badge { font-size:13px; padding:2px 10px; border-radius:99px; font-weight:600; display:inline-flex; align-items:center; white-space:nowrap; }
+  .badge-normal { background:#eef1f6; color:var(--text2); }
+  .badge-important { background:var(--warn-light); color:var(--warn); }
+  .badge-urgent { background:var(--danger-light); color:var(--danger); }
+  .badge-meeting { background:var(--accent-light); color:var(--accent); }
+  .badge-journal { background:#e8f6f3; color:#0b6656; }
+
+  .announcement-item { padding:16px 20px; border-bottom:1px solid var(--border); }
+  .announcement-item:last-child { border-bottom:0; }
+  details.announcement-item { padding:0; }
+  details.announcement-item > summary { padding:16px 20px; cursor:pointer; list-style:none; display:flex; align-items:center; gap:12px; }
+  details.announcement-item > summary::-webkit-details-marker { display:none; }
+  details.announcement-item > summary::after { content:""; width:8px; height:8px; border-right:2px solid var(--text3); border-bottom:2px solid var(--text3); transform:rotate(45deg); margin:-4px 4px 0; flex-shrink:0; }
+  details.announcement-item[open] > summary::after { transform:rotate(225deg); margin-top:4px; }
+  details.announcement-item > summary:hover { background:var(--surface2); }
+  .ann-body { padding:0 20px 20px; }
+  .ann-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .ann-title { font-weight:600; font-size:16px; flex:1; min-width:0; }
+  .ann-meta { font-size:13px; color:var(--text2); font-weight:400; }
+  .ann-content { font-size:15px; color:var(--text2); margin-top:4px; }
+
+  .form-group { margin-bottom:20px; }
+  .form-group label { display:block; font-size:14px; font-weight:600; margin-bottom:6px; }
+  .form-group label.required::after { content:" *"; color:var(--danger); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+  .form-row-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:0 16px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { width:100%; min-height:44px; padding:9px 14px; border:1px solid var(--border2); border-radius:var(--radius); font-family:inherit; font-size:16px; color:var(--text); background:var(--surface); appearance:none; -webkit-appearance:none; transition:border-color .15s, box-shadow .15s; }
+  input::placeholder, textarea::placeholder { color:#8a96aa; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(20,80,184,.15); }
+  textarea { resize:vertical; min-height:88px; }
+  select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23526079' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M2 4.5l4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; padding-right:38px; text-overflow:ellipsis; }
+  input[type="file"]::file-selector-button { border:0; background:var(--accent-light); color:var(--accent); font:600 14px var(--font); padding:5px 12px; border-radius:8px; margin-right:12px; cursor:pointer; }
+  .section-divider { font-size:17px; font-weight:700; margin:28px 0 14px; }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:8px 20px; border-radius:var(--radius); font-size:15px; font-weight:600; cursor:pointer; border:1px solid transparent; text-decoration:none; white-space:nowrap; transition:background .15s; }
+  .btn:disabled { opacity:.55; cursor:not-allowed; }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-primary:hover { background:var(--accent2); }
+  .btn-outline { background:var(--surface); color:var(--text); border-color:var(--border2); }
+  .btn-outline:hover { background:var(--surface2); }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .btn-sm, .btn-icon { min-height:36px; padding:5px 14px; font-size:14px; }
+  .btn-icon { font-weight:600; border-radius:var(--radius); background:var(--surface); border:1px solid var(--border2); color:var(--text); cursor:pointer; white-space:nowrap; }
+  .btn-icon:hover { background:var(--surface2); }
+
+  #signCanvas, #chairSignCanvas { border:1.5px dashed var(--border2) !important; border-radius:var(--radius) !important; background:var(--surface2) !important; cursor:crosshair; display:block; touch-action:none; }
+  .sign-actions { display:flex; gap:12px; margin-top:10px; align-items:center; }
+
+  .meeting-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:14px 20px; border-bottom:1px solid var(--border); gap:10px 16px; }
+  .meeting-item:last-child { border-bottom:0; }
+  .meeting-left { flex:1; min-width:180px; }
+  .meeting-name { font-weight:600; }
+  .meeting-meta { font-size:14px; color:var(--text2); }
+  .checklist-item { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); font-size:15px; }
+
+  #recordsList, #checkinRecordsList { overflow-x:auto; }
+  .data-table { width:100%; border-collapse:collapse; font-size:14px; }
+  .data-table th { padding:10px 12px; text-align:left; font-weight:600; color:var(--text2); font-size:13px; border-bottom:1px solid var(--border2); white-space:nowrap; }
+  .data-table td { padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:middle; white-space:nowrap; }
+  .data-table tr:last-child td { border-bottom:0; }
+  .data-table tbody tr:hover td { background:var(--surface2); }
+
+  .modal-overlay { position:fixed; inset:0; background:rgba(15,28,51,.45); z-index:200; display:none; align-items:center; justify-content:center; padding:16px; }
+  .modal-overlay.show { display:flex; }
+  .modal { background:var(--surface); border-radius:var(--radius-lg); padding:24px; width:100%; max-width:520px; box-shadow:var(--shadow-md); max-height:90vh; overflow-y:auto; }
+  .modal-title { font-size:19px; font-weight:700; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; }
+
+  .alert { padding:12px 16px; border-radius:var(--radius); font-size:15px; margin-bottom:16px; }
+  .alert-success { background:#e9f7ef; color:#14603a; }
+  .alert-error { background:var(--danger-light); color:var(--danger); }
+  .alert-info { background:var(--info-light); color:var(--info); }
+  .alert-warn { background:var(--warn-light); color:var(--warn); }
+  .tag-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .tag { font-size:13px; padding:3px 10px; border-radius:99px; background:#eef1f6; color:var(--text2); }
+  .empty-state { text-align:center; padding:40px 20px; color:var(--text2); }
+  .empty-title { font-weight:600; }
+  .empty-desc { font-size:14px; }
+
+  .person-info-box { background:var(--accent-light); border-radius:var(--radius); padding:10px 14px; margin-top:8px; display:none; }
+  .person-info-box.show { display:block; }
+  .person-info-row { display:flex; flex-wrap:wrap; gap:4px 24px; font-size:14px; color:var(--accent2); }
+  .person-info-label { font-weight:600; }
+  .type-selector { display:flex; gap:4px; padding:4px; background:#eaeef5; border-radius:12px; }
+  .type-btn { flex:1; padding:9px; border-radius:9px; cursor:pointer; font-size:15px; color:var(--text2); text-align:center; }
+  .type-btn.active { background:var(--surface); color:var(--accent); font-weight:700; box-shadow:0 1px 3px rgba(15,28,51,.12); }
+  .holistic-item { background:var(--surface2); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .holistic-title { font-size:15px; font-weight:700; }
+  .holistic-desc { font-size:14px; color:var(--text2); margin-bottom:8px; }
+  .checkbox-group { display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
+  .cb-label, .form-group label.cb-label { display:flex; align-items:flex-start; gap:10px; font-size:15px; font-weight:400; cursor:pointer; padding:4px 0; margin-bottom:0; }
+  .cb-label input[type="checkbox"] { width:19px; height:19px; margin-top:2px; flex-shrink:0; cursor:pointer; accent-color:var(--accent); }
+
+  .cal-wrap { display:grid; grid-template-columns:minmax(300px,400px) 1fr; gap:32px; align-items:start; }
+  .cal-day-label { text-align:center; font-size:13px; color:var(--text2); padding:6px 0; }
+  .cal-day { position:relative; aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:15px; border-radius:50%; }
+  .cal-day.has-meeting { font-weight:700; color:var(--accent); background:var(--accent-light); cursor:pointer; }
+  .cal-day.has-meeting:hover { background:var(--accent-border); }
+  .cal-day.today { background:var(--accent); color:#fff; font-weight:700; }
+  .cal-dot { position:absolute; bottom:5px; width:5px; height:5px; border-radius:50%; background:currentColor; }
+  .cal-meeting-item { display:flex; gap:16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); scroll-margin:90px; }
+  .cal-meeting-item:last-child { border-bottom:0; }
+  .cal-meeting-date { min-width:48px; text-align:center; }
+  .cal-meeting-date-day { font-size:22px; font-weight:700; color:var(--accent); line-height:1.1; }
+  .cal-meeting-date-month { font-size:13px; color:var(--text2); }
+
+  .qa-entry { background:var(--surface2); border-radius:12px; padding:16px; margin-bottom:12px; display:flex; gap:10px; align-items:flex-start; }
+  .qa-label { font-size:15px; font-weight:700; color:var(--accent); }
+  .qa-entry input[type="text"] { width:180px !important; }
+  .flex { display:flex; } .flex-center { display:flex; align-items:center; } .flex-between { display:flex; align-items:center; justify-content:space-between; }
+  .gap-sm { gap:8px; } .gap-md { gap:12px; } .mt-sm { margin-top:8px; } .mt-md { margin-top:16px; }
+  .text-sm { font-size:14px; } .text-muted { color:var(--text2); } .text-center { text-align:center; }
+
+  @media (max-width:860px) {
+    header { height:58px; padding:0 16px; }
+    .header-title { font-size:15px; }
+    .admin-badge { display:none !important; }
+    nav { position:static; width:auto; padding:0; border:0; overflow:visible; background:none; }
+    .nav-main { position:fixed; left:0; right:0; bottom:0; z-index:110; flex-direction:row; gap:0; background:var(--surface); border-top:1px solid var(--border); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); }
+    .nav-main button { flex:1; flex-direction:column; gap:2px; padding:7px 2px; font-size:13px; }
+    .nav-main button svg { width:23px; height:23px; }
+    .nav-main button.active { background:none; }
+    .nav-admin { margin:0; padding:8px 12px; border:0; border-bottom:1px solid var(--border); background:var(--surface); flex-direction:row; overflow-x:auto; }
+    .nav-admin button { width:auto; padding:7px 12px; font-size:14px; gap:6px; }
+    .nav-admin button svg { display:none; }
+    main { margin-left:0; padding:20px 16px 96px; }
+    .page-title { font-size:23px; }
+    .card { padding:18px 16px; }
+    .form-row, .form-row-3, .cal-wrap { grid-template-columns:minmax(0,1fr); }
+    .cal-wrap { gap:16px; }
+    #page-checkin .btn-primary, #page-record .btn-primary, #page-chair-sign .btn-primary { flex:1; min-height:48px; }
+    #global-loading { bottom:84px !important; }
+  }
+  @media print { nav, header { display:none; } main { margin:0; } }
 </style>
+  <meta name="theme-color" content="#ffffff">
   <!-- PizZip 預先載入（匯出 Word 用） -->
   <script>
   (function() {
@@ -781,22 +227,27 @@
     </div>
   </div>
   <div class="header-right">
-    <div class="admin-badge" id="adminBadge">⚙ 管理員模式</div>
+    <div class="admin-badge" id="adminBadge">管理員模式</div>
     <button class="btn-logout" id="logoutBtn" onclick="logoutAdmin()">登出</button>
+    <button class="btn-login" onclick="promptAdmin()">管理登入</button>
   </div>
 </header>
 
 <!-- NAV -->
-<nav id="mainNav">
-  <a onclick="showPage('announcements')" class="active" data-page="announcements">📢 公告事項</a>
-  <a onclick="showPage('calendar')" data-page="calendar">📅 行事曆</a>
-  <a onclick="showPage('checkin')" data-page="checkin">✍️ 電子簽到</a>
-  <a onclick="showPage('record')" data-page="record">📋 填寫會議紀錄</a>
-  <a onclick="showPage('chair-sign')" data-page="chair-sign" class="admin-only">🖊 主持人簽核</a>
-  <a onclick="showPage('admin-announce')" data-page="admin-announce" class="admin-only">📣 管理公告</a>
-  <a onclick="showPage('admin-meeting')" data-page="admin-meeting" class="admin-only">🗓 管理會議</a>
-  <a onclick="showPage('admin-records')" data-page="admin-records" class="admin-only">📊 查看記錄</a>
-  <a onclick="openNotion()" class="admin-only">🔗 Notion</a>
+<nav id="mainNav" aria-label="主要功能">
+  <div class="nav-main">
+    <button type="button" onclick="showPage('announcements')" data-page="announcements" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4zM18 9.5a4 4 0 010 5"/></svg>公告</button>
+    <button type="button" onclick="showPage('calendar')" data-page="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>行事曆</button>
+    <button type="button" onclick="showPage('checkin')" data-page="checkin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16l1-4 8.5-8.5 3 3L10 15l-4 1z"/></svg>簽到</button>
+    <button type="button" onclick="showPage('record')" data-page="record"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>會議紀錄</button>
+  </div>
+  <div class="nav-admin admin-only">
+    <button type="button" onclick="showPage('chair-sign')" data-page="chair-sign"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>主持人簽核</button>
+    <button type="button" onclick="showPage('admin-announce')" data-page="admin-announce"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4zM18 9.5a4 4 0 010 5"/></svg>管理公告</button>
+    <button type="button" onclick="showPage('admin-meeting')" data-page="admin-meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>管理會議</button>
+    <button type="button" onclick="showPage('admin-records')" data-page="admin-records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>查看記錄</button>
+    <button type="button" onclick="openNotion()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/></svg>開啟 Notion</button>
+  </div>
 </nav>
 
 <!-- MAIN -->
@@ -810,9 +261,9 @@
         <div class="page-desc">最新科內公告與通知</div>
       </div>
     </div>
+    <div class="card" id="todayCard" style="display:none;"></div>
     <div class="card" style="padding:0; overflow:hidden;" id="announcementList">
       <div class="empty-state">
-        <div class="empty-icon">📭</div>
         <div class="empty-title">目前沒有公告</div>
         <div class="empty-desc">請管理員發布公告</div>
       </div>
@@ -828,16 +279,17 @@
       </div>
     </div>
     <div class="card" style="margin-bottom:1rem;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div style="font-size:14px;font-weight:600;color:var(--text);">📅 月曆</div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button class="btn btn-outline btn-sm" onclick="calPrev()">‹</button>
-          <span id="cal-month-label" style="font-size:13px;font-weight:600;color:var(--text);min-width:90px;text-align:center;"></span>
-          <button class="btn btn-outline btn-sm" onclick="calNext()">›</button>
+      <div class="cal-wrap"><div>
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <button class="btn btn-outline btn-sm" aria-label="上個月" style="font-size:20px;line-height:1;" onclick="calPrev()">‹</button>
+          <span id="cal-month-label" style="font-size:18px;font-weight:700;"></span>
+          <button class="btn btn-outline btn-sm" aria-label="下個月" style="font-size:20px;line-height:1;" onclick="calNext()">›</button>
         </div>
       </div>
-      <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:12px;"></div>
-      <div id="cal-meeting-list"></div>
+      <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;"></div>
+      </div>
+      <div id="cal-meeting-list"></div></div>
     </div>
   </div>
 
@@ -924,7 +376,7 @@
             <option value="">— 選擇要編輯的紀錄 —</option>
           </select>
           <button class="btn btn-outline btn-sm" onclick="loadRecordToEdit()">載入</button>
-          <button class="btn btn-outline btn-sm" onclick="copyEditLink(document.getElementById('load-record-select').value)">🔗 複製修改連結</button>
+          <button class="btn btn-outline btn-sm" onclick="copyEditLink(document.getElementById('load-record-select').value)">複製修改連結</button>
           <div class="text-sm text-muted" id="load-record-hint" style="width:100%;">列出這台裝置 30 天內填過的紀錄，不用密碼。要換裝置或請別人修改，請複製修改連結。</div>
         </div>
       </div>
@@ -941,8 +393,8 @@
       <div class="form-group">
         <label>會議類型</label>
         <div class="type-selector">
-          <div class="type-btn active" id="typeBtn-case" onclick="setMeetingType('case')">🩺 病例討論會</div>
-          <div class="type-btn" id="typeBtn-journal" onclick="setMeetingType('journal')">📖 期刊討論會</div>
+          <div class="type-btn active" id="typeBtn-case" onclick="setMeetingType('case')">病例討論會</div>
+          <div class="type-btn" id="typeBtn-journal" onclick="setMeetingType('journal')">期刊討論會</div>
         </div>
       </div>
 
@@ -1017,7 +469,7 @@
           </div>
         </div>
 
-        <div class="section-divider">全人照護議題 <span style="font-size:11px;font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">（至少完成三類）</span></div>
+        <div class="section-divider">全人照護議題 <span style="font-size:13px;font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">（至少完成三類）</span></div>
 
         <div class="holistic-item">
           <div class="holistic-title">1. 生理（給予病人身體及疾病的照護）</div>
@@ -1143,9 +595,8 @@
         <input type="hidden" id="rec-attachment-name">
 
         <div id="rec-upload-area" style="border:2px dashed var(--border);border-radius:var(--radius);padding:20px;text-align:center;cursor:pointer;transition:border-color .2s;" onclick="document.getElementById('rec-file-input').click()" ondragover="event.preventDefault();this.style.borderColor='var(--primary)'" ondragleave="this.style.borderColor='var(--border)'" ondrop="handleRecFileDrop(event)">
-          <div style="font-size:28px;margin-bottom:6px;">📎</div>
           <div style="font-size:14px;color:var(--text2);">點擊選擇檔案，或拖曳到此處</div>
-          <div style="font-size:12px;color:var(--text3);margin-top:4px;">支援 PDF、Word、Excel、圖片等，最大 50 MB</div>
+          <div style="font-size:13px;color:var(--text3);margin-top:4px;">支援 PDF、Word、Excel、圖片等，最大 50 MB</div>
         </div>
         <input type="file" id="rec-file-input" style="display:none;" onchange="handleRecFileSelect(this)">
 
@@ -1155,17 +606,17 @@
             <div style="flex:1;background:var(--border);border-radius:99px;height:6px;overflow:hidden;">
               <div id="rec-upload-bar" style="height:100%;background:var(--primary);width:0%;transition:width .3s;border-radius:99px;"></div>
             </div>
-            <span id="rec-upload-pct" style="font-size:12px;color:var(--text2);min-width:36px;">0%</span>
+            <span id="rec-upload-pct" style="font-size:13px;color:var(--text2);min-width:36px;">0%</span>
           </div>
           <div id="rec-upload-msg" style="font-size:13px;color:var(--text2);margin-top:6px;"></div>
         </div>
 
         <!-- 已上傳成功的預覽 -->
-        <div id="rec-upload-done" style="display:none;margin-top:10px;padding:10px 14px;background:var(--surface2,#f0faf4);border:1px solid #b2dfcc;border-radius:var(--radius);display:flex;align-items:center;gap:10px;">
-          <span style="font-size:20px;">✅</span>
+        <div id="rec-upload-done" style="display:none;margin-top:10px;padding:10px 14px;background:var(--accent-light);border-radius:var(--radius);align-items:center;gap:10px;">
+          <span class="badge badge-meeting">已上傳</span>
           <div style="flex:1;min-width:0;">
             <div id="rec-upload-done-name" style="font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
-            <a id="rec-upload-done-link" href="#" target="_blank" style="font-size:12px;color:var(--primary);">開啟檔案 ↗</a>
+            <a id="rec-upload-done-link" href="#" target="_blank" style="font-size:13px;color:var(--primary);">開啟檔案 ↗</a>
           </div>
           <button class="btn btn-outline btn-sm" onclick="clearRecUpload()" style="flex-shrink:0;">移除</button>
         </div>
@@ -1279,7 +730,6 @@
 
     <div class="card" style="padding:0; overflow:hidden;" id="adminAnnList">
       <div class="empty-state">
-        <div class="empty-icon">📭</div>
         <div class="empty-title">尚無公告</div>
       </div>
     </div>
@@ -1296,7 +746,6 @@
     </div>
     <div class="card" style="padding:0; overflow:hidden;" id="adminMeetingList">
       <div class="empty-state">
-        <div class="empty-icon">🗓</div>
         <div class="empty-title">尚無會議場次</div>
       </div>
     </div>
@@ -1313,7 +762,7 @@
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">📝 會議紀錄</div>
+        <div class="card-title">會議紀錄</div>
       </div>
       <div id="recordsList">
         <div class="empty-state"><div class="empty-title">尚無紀錄</div></div>
@@ -1322,7 +771,7 @@
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">✍️ 簽到記錄</div>
+        <div class="card-title">簽到記錄</div>
       </div>
       <div id="checkinRecordsList" style="overflow-x:auto;">
         <div class="empty-state"><div class="empty-title">尚無簽到記錄</div></div>
@@ -1394,7 +843,7 @@
     <div class="form-group">
       <label class="cb-label" style="font-weight:500;">
         <input type="checkbox" id="ann-pinned">
-        <span>📌 置頂（顯示在所有公告最上方）</span>
+        <span>置頂（顯示在所有公告最上方）</span>
       </label>
     </div>
     <div class="form-group">
@@ -1936,9 +1385,10 @@ function refreshAdminViews() {
 ============================================================ */
 function showPage(id) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  document.querySelectorAll('#mainNav [data-page]').forEach(a => a.classList.remove('active'));
   document.getElementById('page-' + id).classList.add('active');
-  document.querySelector(`nav a[data-page="${id}"]`)?.classList.add('active');
+  window.scrollTo(0, 0);
+  document.querySelector(`#mainNav [data-page="${id}"]`)?.classList.add('active');
 
   if (id === 'announcements') renderAnnouncements();
   if (id === 'checkin') populateCheckinSelects();
@@ -1958,10 +1408,31 @@ function closeModal(id) { document.getElementById(id).classList.remove('show'); 
 /* ============================================================
    ANNOUNCEMENTS
 ============================================================ */
+function renderToday() {
+  const el = document.getElementById('todayCard'), now = todayTW();
+  const list = store.meetings.filter(m => m.date >= now).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const today = list.filter(m => m.date === now), show = today.length ? today : list.slice(0, 1);
+  el.style.display = show.length ? 'block' : 'none';
+  el.innerHTML = show.map(m => {
+    const d = new Date(m.date + 'T00:00:00');
+    return `<div class="today-card"><div style="flex:1;min-width:180px;">
+      <div class="today-label">${today.length ? '今天的會議' : '下一場會議'}</div>
+      <div class="today-name">${escHtml(m.name)}</div>
+      <div class="today-meta">${d.getMonth() + 1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）${m.start || ''}${m.end ? '–' + m.end : ''}${m.location ? '・' + escHtml(m.location) : ''}</div></div>
+      ${today.length ? `<button class="btn btn-primary" onclick="goCheckin('${escHtml(m.notionId || m.id)}')">前往簽到</button>` : ''}</div>`;
+  }).join('');
+}
+function goCheckin(id) {
+  showPage('checkin');
+  const s = document.getElementById('checkin-meeting');
+  s.value = id; s.onchange();
+}
+
 function renderAnnouncements() {
+  renderToday();
   const el = document.getElementById('announcementList');
   if (!store.announcements.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">目前沒有公告</div><div class="empty-desc">請管理員發布公告</div></div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-title">目前沒有公告</div><div class="empty-desc">請管理員發布公告</div></div>`;
     return;
   }
   const sorted = [...store.announcements].sort((a,b) => {
@@ -1969,44 +1440,39 @@ function renderAnnouncements() {
     if (!a.pinned && b.pinned) return 1;
     return new Date(b.date) - new Date(a.date);
   });
-  el.innerHTML = sorted.map(a => {
+  el.innerHTML = sorted.map((a, n) => {
     const badgeClass = a.level === '緊急' ? 'badge-urgent' : a.level === '重要' ? 'badge-important' : 'badge-normal';
     const barClass = a.level === '緊急' ? 'urgent-bar' : a.level === '重要' ? 'important-bar' : '';
-    const pinnedBadge = a.pinned ? '<span style="font-size:11px;padding:2px 7px;border-radius:12px;background:#fff7ed;color:#c2410c;font-weight:500;">📌 置頂</span>' : '';
-    return `<div class="announcement-item ${barClass}">
-      <div class="ann-top">
-        <div class="ann-title">${escHtml(a.title)}</div>
-        <div style="display:flex;gap:6px;align-items:center;">
-          ${pinnedBadge}
-          <span class="badge ${badgeClass}">${a.level}</span>
-        </div>
+    const pinnedBadge = a.pinned ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);font-weight:500;">置頂</span>' : '';
+    return `<details class="announcement-item" ${n === 0 || a.pinned ? 'open' : ''}>
+      <summary><div class="ann-title">${escHtml(a.title)}<div class="ann-meta">${a.date}${a.author ? '・' + escHtml(a.author) : ''}</div></div>
+        ${pinnedBadge}${a.level === '一般' ? '' : `<span class="badge ${badgeClass}">${escHtml(a.level)}</span>`}</summary>
+      <div class="ann-body">
+      ${(() => { let text=a.content,img='',att='',attName=''; try{const p=JSON.parse(a.content);text=p.text||'';img=p.image||'';att=p.attachment||'';attName=p.attachmentName||'';}catch(e){} return `${text.trim() === a.title.trim() ? '' : `<div class="ann-content" style="white-space:pre-wrap;">${autoLink(text)}</div>`}${img ? renderImgHtml(img) : ''}${att?`<div style="margin-top:8px;"><a href="${escHtml(att)}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;color:var(--primary);text-decoration:none;">${escHtml(attName||'附件')}</a></div>`:''}`;})()}
       </div>
-      ${(() => { let text=a.content,img='',att='',attName=''; try{const p=JSON.parse(a.content);text=p.text||'';img=p.image||'';att=p.attachment||'';attName=p.attachmentName||'';}catch(e){} return `<div class="ann-content" style="white-space:pre-wrap;">${autoLink(text)}</div>${img ? renderImgHtml(img) : ''}${att?`<div style="margin-top:8px;"><a href="${escHtml(att)}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;color:var(--primary);text-decoration:none;">📎 ${escHtml(attName||'附件')}</a></div>`:''}`;})()}
-      <div class="ann-meta" style="margin-top:6px;">${a.author ? escHtml(a.author) + '・' : ''}${a.date}</div>
-    </div>`;
+    </details>`;
   }).join('');
 }
 
 function renderAdminAnnouncements() {
   const el = document.getElementById('adminAnnList');
   if (!store.announcements.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">尚無公告</div></div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-title">尚無公告</div></div>`;
     return;
   }
   el.innerHTML = store.announcements.map((a) => {
     const badgeClass = a.level === '緊急' ? 'badge-urgent' : a.level === '重要' ? 'badge-important' : 'badge-normal';
-    const pinnedBadge = a.pinned ? '<span style="font-size:11px;padding:2px 7px;border-radius:12px;background:#fff7ed;color:#c2410c;">📌</span>' : '';
+    const pinnedBadge = a.pinned ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);">置頂</span>' : '';
     return `<div class="announcement-item">
       <div class="ann-top">
         <div class="ann-title">${escHtml(a.title)}</div>
         <div style="display:flex;gap:6px;align-items:center;">
           ${pinnedBadge}
           <span class="badge ${badgeClass}">${a.level}</span>
-          <button class="btn-icon" onclick="editAnn('${a.notionId}')" title="編輯">✏️</button>
-          <button class="btn-icon" onclick="deleteAnn('${a.notionId}')" title="刪除">🗑</button>
+          <button class="btn-icon" onclick="editAnn('${a.notionId}')" title="編輯">編輯</button>
+          <button class="btn-icon" onclick="deleteAnn('${a.notionId}')" title="刪除">刪除</button>
         </div>
       </div>
-      ${(() => { let text=a.content,img='',att='',attName=''; try{const p=JSON.parse(a.content);text=p.text||'';img=p.image||'';att=p.attachment||'';attName=p.attachmentName||'';}catch(e){} return `<div class="ann-content" style="white-space:pre-wrap;">${autoLink(text)}</div>${img ? renderImgHtml(img) : ''}${att?`<div style="margin-top:8px;"><a href="${escHtml(att)}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;color:var(--primary);text-decoration:none;">📎 ${escHtml(attName||'附件')}</a></div>`:''}`;})()}
       <div class="ann-meta" style="margin-top:4px;">${a.author ? escHtml(a.author) + '・' : ''}${a.date}</div>
     </div>`;
   }).join('');
@@ -2108,7 +1574,7 @@ async function saveMeeting() {
 function renderAdminMeetings() {
   const el = document.getElementById('adminMeetingList');
   if (!store.meetings.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🗓</div><div class="empty-title">尚無會議場次</div></div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-title">尚無會議場次</div></div>`;
     return;
   }
   const sorted = [...store.meetings].sort((a,b) => new Date(b.date) - new Date(a.date));
@@ -2121,8 +1587,8 @@ function renderAdminMeetings() {
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <span class="badge ${bc}">${m.type}</span>
-        <button class="btn btn-outline btn-sm" onclick="editAttendees('${m.notionId||m.id}')">👥 出席名單</button>
-        <button class="btn-icon" onclick="deleteMeeting('${m.notionId}')" title="刪除">🗑</button>
+        <button class="btn btn-outline btn-sm" onclick="editAttendees('${m.notionId||m.id}')">出席名單</button>
+        <button class="btn-icon" onclick="deleteMeeting('${m.notionId}')" title="刪除">刪除</button>
       </div>
     </div>`;
   }).join('');
@@ -2178,6 +1644,8 @@ function populateCheckinSelects() {
     ms.innerHTML = '<option value="">— 今日無安排會議 —</option>';
   }
 
+  if (todayMeetings.length === 1) ms.value = todayMeetings[0].notionId || todayMeetings[0].id;
+
   const updateNameList = () => {
     const meetingId = ms.value;
     const meeting = store.meetings.find(m => (m.notionId||m.id) == meetingId);
@@ -2188,7 +1656,7 @@ function populateCheckinSelects() {
     }
     ns.innerHTML = '<option value="">— 請選擇姓名 —</option>' +
       persons.map(p => `<option value="${p.code}">${escHtml(p.name)}</option>`).join('') +
-      '<option value="__manual__">✏️ 不在名單，手動輸入</option>';
+      '<option value="__manual__">不在名單，手動輸入</option>';
   };
   ms.onchange = () => { updateNameList(); loadPersonInfo(); };
   updateNameList();
@@ -2717,7 +2185,7 @@ function editRecord(recordId) {
 
     // 記錄編輯中的 notionId（用於更新而非新增）
     currentEditRecordId = r.notionId || r.id;
-    showAlert(document.getElementById('record-alert'), 'info', `✏ 正在編輯紀錄 ${r.no}，修改後請點「送出紀錄」`);
+    showAlert(document.getElementById('record-alert'), 'info', `正在編輯紀錄 ${r.no}，修改後請點「送出紀錄」`);
   }, 100);
 }
 
@@ -3501,8 +2969,8 @@ function renderRecordsList() {
         ? `<span class="badge" style="background:var(--accent-light);color:var(--accent);border:1px solid var(--accent-border);">✓ ${escHtml(r.chairName)}</span>`
         : `<span class="badge badge-normal">待簽核</span>`;
       const exportBtn = r.chairSignature
-        ? `<button class="btn btn-outline btn-sm" onclick="exportDocx('${r.notionId||r.id}')" style="color:var(--accent);border-color:var(--accent-border);">⬇ 匯出</button>`
-        : `<button class="btn btn-sm" style="color:var(--text3);border:1px solid var(--border);cursor:not-allowed;padding:5px 12px;" disabled title="請先完成主持人簽核">⬇ 匯出</button>`;
+        ? `<button class="btn btn-outline btn-sm" onclick="exportDocx('${r.notionId||r.id}')" style="color:var(--accent);border-color:var(--accent-border);">匯出</button>`
+        : `<button class="btn btn-sm" style="color:var(--text3);border:1px solid var(--border);cursor:not-allowed;padding:5px 12px;" disabled title="請先完成主持人簽核">匯出</button>`;
       return `<tr>
         <td>${r.no}</td>
         <td>${escHtml(r.meetingName)}</td>
@@ -3510,7 +2978,7 @@ function renderRecordsList() {
         <td>${escHtml(r.recorder)}</td>
         <td>${r.time}</td>
         <td>${signed}</td>
-        <td style="display:flex;gap:6px;"><button class="btn btn-outline btn-sm" onclick="viewRecord('${r.notionId||r.id}')">查看</button><button class="btn btn-outline btn-sm" onclick="editRecord('${r.notionId||r.id}')">✏ 編輯</button><button class="btn btn-outline btn-sm" onclick="copyEditLink('${r.notionId||r.id}')">🔗 修改連結</button>${exportBtn}<button class="btn btn-sm" style="color:var(--danger);border:1px solid #e0aaaa;padding:5px 12px;" onclick="deleteRecord('${r.notionId||r.id}')">🗑 刪除</button></td>
+        <td style="display:flex;gap:6px;"><button class="btn btn-outline btn-sm" onclick="viewRecord('${r.notionId||r.id}')">查看</button><button class="btn btn-outline btn-sm" onclick="editRecord('${r.notionId||r.id}')">編輯</button><button class="btn btn-outline btn-sm" onclick="copyEditLink('${r.notionId||r.id}')">修改連結</button>${exportBtn}<button class="btn btn-sm" style="color:var(--danger);border:1px solid var(--border2);background:var(--surface);padding:5px 12px;" onclick="deleteRecord('${r.notionId||r.id}')">刪除</button></td>
       </tr>`;
     }).join('')}
     </tbody></table>`;
@@ -3561,7 +3029,7 @@ function viewRecord(recordId) {
     html += `<div class="section-divider">附件</div>
     <div style="margin-bottom:12px;">
       <a href="${escHtml(c.attachment)}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;color:var(--primary);text-decoration:none;font-size:14px;padding:8px 14px;border:1px solid var(--primary);border-radius:var(--radius);">
-        📎 ${escHtml(c.attachmentName || '開啟附件')}
+        ${escHtml(c.attachmentName || '開啟附件')}
       </a>
     </div>`;
   }
@@ -3599,7 +3067,7 @@ function renderCheckinRecords() {
       <td>${escHtml(c.title)}</td>
       <td>${escHtml(c.code)}</td>
       <td>${c.time}</td>
-      <td style="display:flex;gap:6px;"><button class="btn btn-outline btn-sm" onclick="viewSign('${c.signature}','${escHtml(c.name)}')">查看</button><button class="btn btn-sm" style="color:var(--danger);border:1px solid #e0aaaa;padding:5px 12px;" onclick="deleteCheckin('${c.notionId||c.id}')">🗑 刪除</button></td>
+      <td style="display:flex;gap:6px;"><button class="btn btn-outline btn-sm" onclick="viewSign('${c.signature}','${escHtml(c.name)}')">查看</button><button class="btn btn-sm" style="color:var(--danger);border:1px solid var(--border2);background:var(--surface);padding:5px 12px;" onclick="deleteCheckin('${c.notionId||c.id}')">刪除</button></td>
     </tr>`).join('')}
     </tbody></table>`;
 }
@@ -3664,7 +3132,7 @@ function renderImgHtml(url) {
   const m = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
   if (m) {
     const previewUrl = `https://drive.google.com/file/d/${m[1]}/preview`;
-    return `<div style="margin-top:8px;"><iframe src="${previewUrl}" style="width:100%;height:300px;border:none;border-radius:6px;" allowfullscreen></iframe></div>`;
+    return `<div style="margin-top:8px;"><iframe loading="lazy" src="${previewUrl}" style="width:100%;height:300px;border:none;border-radius:6px;" allowfullscreen></iframe></div>`;
   }
   return `<div style="margin-top:8px;"><img src="${url}" style="max-width:100%;border-radius:6px;" onerror="this.style.display='none'"></div>`;
 }
@@ -3705,7 +3173,7 @@ function renderCalendar() {
     let cls = 'cal-day';
     if (isToday) cls += ' today';
     if (hasMeeting) cls += ' has-meeting';
-    html += `<div class="${cls}">${d}${hasMeeting ? '<div class="cal-dot"></div>' : ''}</div>`;
+    html += `<div class="${cls}"${hasMeeting ? ` onclick="document.getElementById('cal-d${d}').scrollIntoView({behavior:'smooth',block:'center'})"` : ''}>${d}${hasMeeting ? '<div class="cal-dot"></div>' : ''}</div>`;
   }
 
   document.getElementById('cal-grid').innerHTML = html;
@@ -3720,21 +3188,19 @@ function renderCalendar() {
     return;
   }
 
-  const typeColors = {'期刊討論會':'background:#eff6ff;color:#1d4ed8', '病例討論會':'background:#fef3c7;color:#92400e'};
   document.getElementById('cal-meeting-list').innerHTML = sorted.map(m => {
     const d = new Date(m.date+'T00:00:00');
-    const tc = typeColors[m.type] || 'background:#f3f4f6;color:#374151';
-    return `<div class="cal-meeting-item">
+    return `<div class="cal-meeting-item" id="cal-d${d.getDate()}">
       <div class="cal-meeting-date">
         <div class="cal-meeting-date-day">${d.getDate()}</div>
-        <div class="cal-meeting-date-month">${d.getMonth()+1}月</div>
+        <div class="cal-meeting-date-month">週${'日一二三四五六'[d.getDay()]}</div>
       </div>
       <div style="flex:1;">
-        <div style="font-size:13px;font-weight:500;color:var(--text);display:flex;align-items:center;gap:6px;">
-          ${escHtml(m.name)}<span style="font-size:11px;padding:2px 8px;border-radius:12px;${tc}">${escHtml(m.type)}</span>
+        <div style="font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;">
+          ${escHtml(m.name)}<span class="badge ${m.type === '期刊討論會' ? 'badge-journal' : 'badge-meeting'}">${escHtml(m.type)}</span>
         </div>
-        <div style="font-size:12px;color:var(--text2);margin-top:3px;">
-          ${m.start?`🕑 ${m.start}${m.end?'–'+m.end:''}`:''} ${m.location?`· ${escHtml(m.location)}`:''}
+        <div style="font-size:14px;color:var(--text2);">
+          ${m.start?`${m.start}${m.end?'–'+m.end:''}`:''} ${m.location?`· ${escHtml(m.location)}`:''}
         </div>
       </div>
     </div>`;
@@ -4222,12 +3688,12 @@ window.addEventListener('hashchange', openEditLink);
       return '<tr><td>' + escHtml(c.meetingName) + '</td><td>' + escHtml(c.name) + '</td><td>' + escHtml(c.dept) +
         '</td><td>' + escHtml(c.title || c.jobTitle || '') + '</td><td>' + escHtml(c.code) + '</td><td>' + c.time +
         '</td><td style="display:flex;gap:6px;align-items:center;">' + cell +
-        '<button class="btn btn-sm" style="color:var(--danger);border:1px solid #e0aaaa;padding:5px 12px;" onclick="deleteCheckin(\'' +
-        (c.notionId || c.id) + '\')">🗑 刪除</button></td></tr>';
+        '<button class="btn btn-sm" style="color:var(--danger);border:1px solid var(--border2);background:var(--surface);padding:5px 12px;" onclick="deleteCheckin(\'' +
+        (c.notionId || c.id) + '\')">刪除</button></td></tr>';
     }).join('');
 
     var bar = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
-      '<button class="btn btn-outline btn-sm" onclick="sigHealthReport()">🩺 簽名健康檢查</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="sigHealthReport()">簽名健康檢查</button>' +
       (bad ? '<span class="text-sm" style="color:var(--danger);">有 ' + bad + ' 筆簽名已損毀，需重簽</span>' : '<span class="text-sm text-muted">簽名皆正常</span>') +
       (part ? '<span class="text-sm" style="color:#b26a00;">另有 ' + part + ' 筆僅部分修復</span>' : '') +
       '</div>';
@@ -4339,17 +3805,17 @@ window.addEventListener('hashchange', openEditLink);
           }).join('') + '</tbody></table>';
       }
       var html = '<div class="text-sm" style="margin-bottom:12px;line-height:1.9;">' +
-        '✅ 新版簽名：<b>' + vec + '</b> 筆（不會再損毀）<br>' +
-        '✅ 舊版圖片但完整：<b>' + ok + '</b> 筆<br>' +
-        '🟡 已部分修復（建議重簽）：<b>' + partial.length + '</b> 筆<br>' +
-        '❌ 無法修復，必須重簽：<b>' + broken.length + '</b> 筆</div>';
+        '新版簽名：<b>' + vec + '</b> 筆（不會再損毀）<br>' +
+        '舊版圖片但完整：<b>' + ok + '</b> 筆<br>' +
+        '已部分修復（建議重簽）：<b>' + partial.length + '</b> 筆<br>' +
+        '無法修復，必須重簽：<b>' + broken.length + '</b> 筆</div>';
       if (broken.length) html += '<div class="section-divider">必須重簽名單</div>' + list(broken);
       if (partial.length) html += '<div class="section-divider">建議重簽（僅部分修復）</div>' + list(partial);
       if (broken.length || partial.length) {
         var txt = broken.concat(partial).map(function (it) {
           return (it.kind === 'chair' ? '[主持人簽核] ' : '[簽到] ') + (it.meeting || '') + ' — ' + (it.name || '');
         }).join('\n');
-        html += '<div style="margin-top:14px;"><button class="btn btn-outline btn-sm" onclick="sigCopyList()">📋 複製名單</button></div>';
+        html += '<div style="margin-top:14px;"><button class="btn btn-outline btn-sm" onclick="sigCopyList()">複製名單</button></div>';
         window.__sigBrokenText = txt;
       } else {
         html += '<div class="alert alert-success" style="font-size:13px;">所有簽名都正常，沒有需要重簽的項目。</div>';
