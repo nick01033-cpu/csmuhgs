@@ -246,7 +246,7 @@
   .badge-meeting { background:#fff0c2; color:#5c4300; } .badge-journal { background:#cdf3ed; color:#07504a; } .badge-noon { background:#ffdcd1; color:#73230d; }
   .badge-important { background:var(--yellow); color:var(--text); }
   .type-selector { background:var(--accent-light); } .holistic-item, .qa-entry { background:var(--surface2); }
-  #typeBtn-case.active { background:var(--yellow); color:var(--text); } #typeBtn-journal.active { background:var(--teal); color:var(--text); }
+  #typeBtn-case.active { background:var(--yellow); color:var(--text); } #typeBtn-journal.active { background:var(--teal); color:var(--text); } #typeBtn-noon.active { background:var(--coral); color:var(--text); }
   .section-divider { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .section-divider::before { content:""; width:12px; height:22px; border-radius:6px; background:var(--teal); }
   #page-chair-sign .section-divider::before, #page-admin-meeting .section-divider::before { background:#7d62f0; }
   .cal-day.has-meeting { background:var(--k); color:var(--text); } .cal-day.has-meeting:hover { background:var(--k); filter:brightness(.95); }
@@ -433,7 +433,7 @@
     <div class="page-header">
       <div>
         <div class="page-title">填寫會議紀錄</div>
-        <div class="page-desc">病例討論會 / 期刊討論會</div>
+        <div class="page-desc">病例討論會、期刊討論會、午會</div>
       </div>
     </div>
 
@@ -464,6 +464,7 @@
         <div class="type-selector">
           <div class="type-btn active" id="typeBtn-case" onclick="setMeetingType('case')">病例討論會</div>
           <div class="type-btn" id="typeBtn-journal" onclick="setMeetingType('journal')">期刊討論會</div>
+          <div class="type-btn" id="typeBtn-noon" onclick="setMeetingType('noon')">午會</div>
         </div>
       </div>
 
@@ -625,6 +626,16 @@
         </div>
       </div>
 
+      <!-- 午會：只有一欄內文 -->
+      <div id="noonSection" style="display:none;">
+        <div class="section-divider">會議內容</div>
+        <div class="form-group">
+          <label class="required">內文</label>
+          <textarea id="noon-text" rows="14" placeholder="請謄寫會議內容，可以換行分段"></textarea>
+        </div>
+      </div>
+
+      <div id="qaSection">
       <div class="section-divider">討論 Q&A</div>
       <div id="qaList">
         <div class="qa-entry">
@@ -643,6 +654,7 @@
         </div>
       </div>
       <button class="btn btn-outline btn-sm mt-sm" onclick="addQA()">＋ 新增問答</button>
+      </div>
 
       <!-- 期刊專屬：應學習之重點 放在Q&A後 -->
       <div id="journalLearningSection" style="display:none;">
@@ -962,6 +974,7 @@
         <select id="m-type">
           <option value="病例討論會">病例討論會</option>
           <option value="期刊討論會">期刊討論會</option>
+          <option value="午會">午會</option>
         </select>
       </div>
       <div class="form-group">
@@ -1702,7 +1715,7 @@ function renderAdminMeetings() {
         <div class="text-sm">${attendeeSummary(m)}</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <span class="badge ${bc}">${m.type}</span>
+        <span class="badge ${bc}">${mpKind(m) === 'noon' ? '午會' : m.type}</span>
         <button class="btn btn-outline btn-sm" onclick="editAttendees('${m.notionId||m.id}')">出席名單</button>
         <button class="btn-icon" onclick="deleteMeeting('${m.notionId}')" title="刪除">刪除</button>
       </div>
@@ -1730,11 +1743,11 @@ function nameOf(code) { return ((store.persons.find(p => p.code === code) || {})
 /* ── 整月安排 ─────────────────────────────────────────────── */
 const MP_KINDS = {
   morning: { label: '晨會', name: '一般外科晨會', type: '病例討論會', start: '08:00', end: '09:00', dow: [1, 2], on: true },
-  noon:    { label: '午會', name: '一般外科午會', type: '病例討論會', start: '12:30', end: '13:30', dow: [3], on: false },
+  noon:    { label: '午會', name: '一般外科午會', type: '午會', start: '12:30', end: '13:30', dow: [3], on: false },
   journal: { label: '期刊', name: '一般外科期刊討論會', type: '期刊討論會', start: '08:00', end: '09:00', dow: [4], on: false }
 };
 let mp = null;
-const mpKind = m => m.type === '期刊討論會' ? 'journal' : m.name.includes('午會') ? 'noon' : 'morning';
+const mpKind = m => m.type === '期刊討論會' ? 'journal' : (m.type === '午會' || m.name.includes('午會')) ? 'noon' : 'morning';
 const mpUniq = list => [...new Map(list.map(p => [p.code, p])).values()];
 const mpRotates = p => /clerk|pgy|見習|姊妹校/i.test(p.title) || p.title.trim() === 'R';
 // 日期可只填一邊：沒填開始日＝一直都在，沒填結束日＝持續參加
@@ -2151,6 +2164,9 @@ function setMeetingType(type) {
   document.getElementById('caseSection').style.display = type === 'case' ? '' : 'none';
   document.getElementById('journalSection').style.display = type === 'journal' ? '' : 'none';
   document.getElementById('journalLearningSection').style.display = type === 'journal' ? '' : 'none';
+  document.getElementById('typeBtn-noon').classList.toggle('active', type === 'noon');
+  document.getElementById('noonSection').style.display = type === 'noon' ? '' : 'none';
+  document.getElementById('qaSection').style.display = type === 'noon' ? 'none' : '';
 }
 
 function loadMeetingType() {
@@ -2159,7 +2175,7 @@ function loadMeetingType() {
   if (!opt || !opt.value) return;
   const meeting = store.meetings.find(m => (m.notionId||m.id) == opt.value || m.id == opt.value);
   if (!meeting) return;
-  const type = meeting.type === '病例討論會' ? 'case' : 'journal';
+  const type = { journal: 'journal', noon: 'noon', morning: 'case' }[mpKind(meeting)];
   setMeetingType(type);
   // 帶入場次資料（有填才帶入）
   if (meeting.date) document.getElementById('rec-date').value = meeting.date;
@@ -2330,7 +2346,7 @@ function clearRecordForm() {
   ['rec-date','rec-location','rec-start','rec-end','rec-recorder','rec-chair','rec-speaker',
    'case-bed','case-mrn','case-age','case-name','case-bio','case-psych','case-spirit','case-social','case-other',
    'case-summary','case-diagnosis','case-evidence','jour-title','jour-journal','jour-year',
-   'jour-abstract','jour-learning','rec-attachment','rec-attachment-name','rec-attachment-display-name'].forEach(id => {
+   'jour-abstract','jour-learning','noon-text','rec-attachment','rec-attachment-name','rec-attachment-display-name'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -2404,7 +2420,8 @@ function editRecord(recordId) {
         setVal('case-evidence', c.case.evidence);
       }
     } else {
-      setMeetingType('journal');
+      setMeetingType(c.type === '午會' ? 'noon' : 'journal');
+      if (c.type === '午會') setVal('noon-text', (c.noon || {}).text);
       if (c.journal) {
         setVal('jour-title', c.journal.title);
         setVal('jour-journal', c.journal.journal);
@@ -2468,19 +2485,23 @@ async function submitRecord() {
   const meeting = store.meetings.find(m => (m.notionId||m.id) == meetingId || m.id == meetingId);
 
   const content = {
-    type: currentMeetingType === 'case' ? '病例討論會' : '期刊討論會',
+    type: { case: '病例討論會', journal: '期刊討論會', noon: '午會' }[currentMeetingType],
     date: document.getElementById('rec-date').value,
     location: document.getElementById('rec-location').value,
     start: document.getElementById('rec-start').value,
     end: document.getElementById('rec-end').value,
     chair: document.getElementById('rec-chair').value,
     speaker: document.getElementById('rec-speaker').value,
-    qas: getQAs(),
+    qas: currentMeetingType === 'noon' ? [] : getQAs(),
     attachment: document.getElementById('rec-attachment').value.trim(),
     attachmentName: document.getElementById('rec-attachment-name').value.trim(),
   };
 
-  if (currentMeetingType === 'case') {
+  if (currentMeetingType === 'noon') {
+    const text = document.getElementById('noon-text').value.trim();
+    if (!text) { showAlert(alertEl, 'error', '請填寫會議內文'); return; }
+    content.noon = { text };
+  } else if (currentMeetingType === 'case') {
     content.case = {
       bed: document.getElementById('case-bed').value,
       mrn: document.getElementById('case-mrn').value,
@@ -2875,6 +2896,23 @@ function toggleCb(xml, labelShort, checked) {
   return result;
 }
 
+// 午會格式：由期刊範本改成「其它，午會」，內容摘要整塊換成單一欄位
+function noonTemplate(xml, text) {
+  const must = (s, a, b) => { if (!s.includes(a)) throw new Error('Word 範本格式不符：' + a); return s.replace(a, () => b); };
+  xml = must(xml, '<w:t>期刊討論會</w:t>', '<w:t>午會</w:t>');
+  const at = xml.indexOf('<w:t>其它，</w:t>'), box = xml.lastIndexOf('<w:t>□</w:t>', at);
+  if (at < 0 || box < 0) throw new Error('Word 範本格式不符：其它');
+  xml = xml.slice(0, box) + '<w:t>■</w:t>' + xml.slice(box + '<w:t>□</w:t>'.length);
+  xml = must(xml, '<w:t>其它，</w:t>', '<w:t>其它，午會</w:t>');
+  const head = xml.indexOf('<w:t>Journal Meeting</w:t>'), first = xml.indexOf('</w:tr>', head) + '</w:tr>'.length, end = xml.indexOf('</w:tbl>', head);
+  if (head < 0) throw new Error('Word 範本格式不符：內容摘要');
+  const line = (side, sz) => `<w:${side} w:val="single" w:sz="${sz}" w:space="0" w:color="000000"/>`;
+  const paras = String(text || '').split(/\r?\n/).map(t => `<w:p><w:pPr><w:pStyle w:val="Normal"/><w:snapToGrid w:val="false"/><w:spacing w:line="360" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr><w:r><w:rPr><w:rFonts w:eastAsia="標楷體"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r></w:p>`).join('');
+  const row = `<w:tr><w:trPr><w:trHeight w:val="11600" w:hRule="atLeast"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="10881" w:type="dxa"/><w:gridSpan w:val="3"/><w:tcBorders>${line('top', 4)}${line('start', 12)}${line('bottom', 12)}${line('end', 12)}</w:tcBorders></w:tcPr>${paras}</w:tc></w:tr>`;
+  xml = xml.slice(0, first) + row + xml.slice(end);
+  return must(must(xml, '<w:t>Journal Meeting</w:t>', '<w:t>會議</w:t>'), '<w:t>內容摘要</w:t>', '<w:t>內容</w:t>');
+}
+
 async function exportDocx(recordId) {
   const r = store.records.find(r => (r.notionId || r.id) == recordId);
   if (!r || !r.chairSignature) { alert('請先完成主持人簽核才能匯出'); return; }
@@ -2886,12 +2924,13 @@ async function exportDocx(recordId) {
   try {
     await loadPizZip();
     const c = r.content;
-    const isCase = c.type === '病例討論會';
+    const isCase = c.type === '病例討論會', isNoon = c.type === '午會';
     const meetingCheckins = store.checkins.filter(ci => String(ci.meetingId) === String(r.meetingId));
 
     const zip = new PizZip(b64ToArr(isCase ? TMPL_CASE_B64 : TMPL_JOURNAL_B64));
     let xml = zip.file('word/document.xml').asText();
     let relsXml = zip.file('word/_rels/document.xml.rels').asText();
+    if (isNoon) xml = noonTemplate(xml, (c.noon || {}).text);
 
     // ── 日期轉民國 ─────────────────────────────────
     let dateStr = '';
@@ -2904,7 +2943,7 @@ async function exportDocx(recordId) {
 
     // ── 類型勾選 ───────────────────────────────────
     xml = toggleCb(xml, '病例討論', isCase);
-    xml = toggleCb(xml, '期刊研討', !isCase);
+    xml = toggleCb(xml, '期刊研討', !isCase && !isNoon);
 
     // ── 日期時間地點 ───────────────────────────────
     // 日期格式：2026年05月21日
@@ -3205,7 +3244,7 @@ async function exportDocx(recordId) {
     const a = document.createElement('a');
     a.href = url;
     const fileDateStr = c.date ? c.date.replace(/-/g,'') : 'unknown';
-    const typeLabel = isCase ? '病例討論會' : '期刊討論會';
+    const typeLabel = isCase ? '病例討論會' : isNoon ? '午會' : '期刊討論會';
     a.download = `一般外科${typeLabel}_${fileDateStr}.docx`;
     a.click();
     URL.revokeObjectURL(url);
@@ -3232,7 +3271,7 @@ function renderRecordsList() {
     </tr></thead>
     <tbody>
     ${store.records.map((r,i) => {
-      const bc = r.content.type === '病例討論會' ? 'badge-meeting' : 'badge-journal';
+      const bc = r.content.type === '病例討論會' ? 'badge-meeting' : r.content.type === '午會' ? 'badge-noon' : 'badge-journal';
       const signed = r.chairSignature
         ? `<span class="badge" style="background:var(--accent-light);color:var(--accent);border:1px solid var(--accent-border);">✓ ${escHtml(r.chairName)}</span>`
         : `<span class="badge badge-normal">待簽核</span>`;
@@ -3275,6 +3314,8 @@ function viewRecord(recordId) {
     if (p.diagnosis) html += `<div class="form-group"><label>診斷</label><div class="text-sm" style="color:var(--text2);">${escHtml(p.diagnosis)}</div></div>`;
   }
 
+  if (c.type === '午會' && c.noon) html += `<div class="section-divider">會議內容</div><div style="white-space:pre-wrap;margin-bottom:12px;">${escHtml(c.noon.text)}</div>`;
+
   if (c.type === '期刊討論會' && c.journal) {
     const j = c.journal;
     html += `<div class="section-divider">期刊資料</div>
@@ -3287,7 +3328,7 @@ function viewRecord(recordId) {
   if (c.qas && c.qas.length) {
     html += `<div class="section-divider">Q&A</div>`;
     c.qas.forEach((q, qi) => {
-      html += `<div class="text-sm" style="margin-bottom:8px;"><b>Q${qi+1}：</b>${escHtml(q)}</div>`;
+      html += `<div class="text-sm" style="margin-bottom:8px;"><b>Q${qi+1}：</b>${typeof q === 'string' ? escHtml(q) : `${escHtml(q.asker||'')}　${escHtml(q.question||'')}<br><b>答：</b>${escHtml(q.answerer||'')}　${escHtml(q.answer||'')}`}</div>`;
     });
   }
 
@@ -3466,7 +3507,7 @@ function renderCalendar() {
       ${kindIcon(mpKind(m))}
       <div style="flex:1;">
         <div style="font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;">
-          ${escHtml(m.name)}<span class="badge badge-${{ journal: 'journal', noon: 'noon', morning: 'meeting' }[mpKind(m)]}">${escHtml(m.type)}</span>
+          ${escHtml(m.name)}<span class="badge badge-${{ journal: 'journal', noon: 'noon', morning: 'meeting' }[mpKind(m)]}">${mpKind(m) === 'noon' ? '午會' : escHtml(m.type)}</span>
         </div>
         <div style="font-size:14px;color:var(--text2);">
           ${m.start?`${m.start}${m.end?'–'+m.end:''}`:''} ${m.location?`· ${escHtml(m.location)}`:''}
