@@ -744,6 +744,21 @@
       </div>
       <button class="btn btn-primary btn-sm" onclick="openMeetingModal()">＋ 建立場次</button>
     </div>
+    <div class="card" id="monthPlan">
+      <div class="card-title">整月安排</div>
+      <div class="text-sm text-muted" style="margin-bottom:16px;">選月份後自動列出場次與出席名單，你只要改例外的部分。</div>
+      <div class="form-row">
+        <div class="form-group"><label>月份</label><input type="month" id="mp-month" onchange="mpInit()"></div>
+        <div class="form-group"><label>實習課表（CSV，有新課表才需要匯入）</label><input type="file" id="mp-csv" accept=".csv" onchange="mpImport(this.files[0])"></div>
+      </div>
+      <div id="mp-note"></div>
+      <div id="mp-people"></div>
+      <div class="form-group"><label>場次</label><div id="mp-rows"></div></div>
+      <div id="mp-alert"></div>
+      <div style="display:flex;justify-content:flex-end;"><button class="btn btn-primary" id="mp-go" onclick="mpApply()">建立場次</button></div>
+    </div>
+
+    <div class="section-divider">已建立的場次</div>
     <div class="card" style="padding:0; overflow:hidden;" id="adminMeetingList">
       <div class="empty-state">
         <div class="empty-title">尚無會議場次</div>
@@ -1093,7 +1108,9 @@ async function fetchPersons() {
     name: r.name || '',
     code: r.code || '',
     dept: r.dept || '',
-    title: r.jobtitle || r.title || ''
+    title: r.jobtitle || r.title || '',
+    start: (r.start || '').slice(0, 10),
+    end: (r.end || '').slice(0, 10)
   }));
 }
 
@@ -1375,6 +1392,7 @@ function openNotion() {
 function refreshAdminViews() {
   renderAdminAnnouncements();
   renderAdminMeetings();
+  mpInit();
   renderRecordsList();
   renderCheckinRecords();
   populateChairRecordSelect();
@@ -1584,6 +1602,7 @@ function renderAdminMeetings() {
       <div class="meeting-left">
         <div class="meeting-name">${escHtml(m.name)}</div>
         <div class="meeting-meta">${m.date}${m.start?' '+m.start:''}${m.end?'–'+m.end:''}${m.location ? ' · '+escHtml(m.location) : ''}</div>
+        <div class="text-sm">${attendeeSummary(m)}</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <span class="badge ${bc}">${m.type}</span>
@@ -1594,14 +1613,163 @@ function renderAdminMeetings() {
   }).join('');
 }
 
+/* ── 出席名單：接受員工代碼或姓名（在 Notion 手動輸入也看得懂）── */
+function parseAttendees(text) {
+  const codes = new Set(), unknown = [], sq = s => String(s || '').replace(/\s+/g, ' ').trim();
+  String(text || '').split(/[,，、;；\n]/).map(sq).filter(Boolean).forEach(t => {
+    const hit = store.persons.filter(p => sq(p.code) === t), who = hit.length ? hit : store.persons.filter(p => sq(p.name) === t);
+    if (who.length) who.forEach(p => codes.add(p.code)); else unknown.push(t);
+  });
+  return { codes: [...codes], unknown };
+}
+function attendeeSummary(m) {
+  const a = parseAttendees(m.attendees);
+  if (!a.codes.length && !a.unknown.length) return '<span class="text-muted">未設出席名單（簽到時列出所有人）</span>';
+  return `出席 ${a.codes.length} 人：${a.codes.map(c => escHtml(nameOf(c))).join('、')}` +
+    (a.unknown.length ? `<span style="color:var(--danger);">　⚠ 名單裡找不到：${a.unknown.map(escHtml).join('、')}</span>` : '');
+}
+function nameOf(code) { return ((store.persons.find(p => p.code === code) || {}).name || code).trim(); }
+
+/* ── 整月安排 ─────────────────────────────────────────────── */
+const MP_KINDS = {
+  morning: { label: '晨會', name: '一般外科晨會', type: '病例討論會', start: '08:00', end: '09:00', dow: [1, 2], on: true },
+  noon:    { label: '午會', name: '一般外科午會', type: '病例討論會', start: '12:30', end: '13:30', dow: [3], on: false },
+  journal: { label: '期刊', name: '一般外科期刊討論會', type: '期刊討論會', start: '08:00', end: '09:00', dow: [4], on: false }
+};
+let mp = null;
+const mpKind = m => m.type === '期刊討論會' ? 'journal' : m.name.includes('午會') ? 'noon' : 'morning';
+const mpUniq = list => [...new Map(list.map(p => [p.code, p])).values()];
+const mpRotates = p => /clerk|pgy|見習|姊妹校/i.test(p.title) || p.title.trim() === 'R';
+function mpInit() {
+  const el = document.getElementById('mp-month');
+  if (!el.value) {                                     // 每月 15 日以後預設排下個月
+    const [y, m, d] = todayTW().split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + (d >= 15 ? 1 : 0), 1));
+    el.value = t.toISOString().slice(0, 7);
+  }
+  const month = el.value, all = mpUniq(store.persons), dated = all.filter(p => p.start && p.end), free = all.filter(p => !(p.start && p.end));
+  // 固定人員：沿用最近一個有名單的月份、同類會議出現過的人
+  const recent = noon => {
+    const ms = store.meetings.filter(m => m.attendees && m.date.slice(0, 7) <= month && (mpKind(m) === 'noon') === noon);
+    const last = ms.map(m => m.date.slice(0, 7)).sort().pop();
+    return new Set(ms.filter(m => m.date.slice(0, 7) === last).flatMap(m => parseAttendees(m.attendees).codes));
+  };
+  const a = recent(false), b = recent(true), fixed = free.filter(p => !mpRotates(p)), here = new Set(store.meetings.filter(m => m.date.slice(0, 7) === month).flatMap(m => parseAttendees(m.attendees).codes));
+  mp = { month, dated, fixed, others: free.filter(mpRotates),
+    day: new Set(fixed.filter(p => a.has(p.code)).map(p => p.code)), noon: new Set(fixed.filter(p => b.has(p.code)).map(p => p.code)),
+    extra: new Set(free.filter(p => mpRotates(p) && here.has(p.code)).map(p => p.code)), rows: [] };
+  const [y, m] = month.split('-').map(Number), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), had = store.meetings.filter(x => x.date.slice(0, 7) === month);
+  had.forEach(x => mp.rows.push({ id: x.notionId || x.id, date: x.date, kind: mpKind(x), name: x.name, start: x.start, on: false }));
+  for (let d = 1; d <= days; d++) {
+    const date = `${month}-${String(d).padStart(2, '0')}`, dow = new Date(date + 'T00:00:00Z').getUTCDay();
+    for (const [kind, k] of Object.entries(MP_KINDS)) if (k.dow.includes(dow) && !had.some(x => x.date === date && mpKind(x) === kind)) mp.rows.push({ date, kind, name: k.name, start: k.start, on: k.on && !had.length });
+  }
+  mp.rows.sort((p, q) => (p.date + p.start).localeCompare(q.date + q.start));
+  document.getElementById('mp-alert').innerHTML = '';
+  mpRender();
+}
+function mpAttendees(row) {
+  const s = mp.dated.filter(p => p.start <= row.date && row.date <= p.end).map(p => p.code);
+  return [...new Set([...s, ...mp.extra, ...(row.kind === 'noon' ? mp.noon : mp.day)])];
+}
+function mpToggle(set, code, on) { on ? mp[set].add(code) : mp[set].delete(code); mpRenderRows(); }
+function mpRender() {
+  const box = (set, p) => `<label class="cb-label"><input type="checkbox" ${mp[set].has(p.code) ? 'checked' : ''} onchange="mpToggle('${set}', this.value, this.checked)" value="${escHtml(p.code)}"><span>${escHtml(p.name.trim())} <span class="text-sm text-muted">${escHtml(p.title)}</span></span></label>`;
+  const grid = (set, list) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px;">${list.map(p => box(set, p)).join('')}</div>`;
+  const inMonth = mp.dated.filter(p => p.start.slice(0, 7) <= mp.month && mp.month <= p.end.slice(0, 7)), main = mp.others.filter(p => /pgy/i.test(p.title) || p.title.trim() === 'R'), rest = mp.others.filter(p => !main.includes(p));
+  document.getElementById('mp-note').innerHTML = inMonth.length ? `<div class="alert alert-info">課表：這個月有 ${inMonth.length} 位輪訓人員，會依日期自動排入。</div>`
+    : '<div class="alert alert-warn">這個月沒有課表資料，學生不會自動排入。請先匯入實習課表。</div>';
+  document.getElementById('mp-people').innerHTML =
+    (main.length ? `<div class="form-group"><label>這個月的 PGY 與住院醫師（請勾選）</label>${grid('extra', main)}</div>` : '') +
+    `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">固定人員（沿用上次名單，有異動才需要改）</summary>
+      <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">晨會與期刊討論會</div>${grid('day', mp.fixed)}
+      <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">午會</div>${grid('noon', mp.fixed)}</details>` +
+    (rest.length ? `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">加入其他人（整個月都參加）</summary><div style="max-height:260px;overflow:auto;margin-top:8px;">${grid('extra', rest)}</div></details>` : '');
+  mpRenderRows();
+}
+function mpRenderRows() {
+  document.getElementById('mp-rows').innerHTML = mp.rows.map((r, i) => {
+    const codes = mpAttendees(r), d = new Date(r.date + 'T00:00:00Z'); let diff = '';
+    if (r.id) {
+      const now = parseAttendees((store.meetings.find(m => (m.notionId || m.id) == r.id) || {}).attendees), on = mp.dated.filter(p => p.start <= r.date && r.date <= p.end).map(p => p.code);
+      const miss = on.filter(c => !now.codes.includes(c)), more = mp.dated.map(p => p.code).filter(c => now.codes.includes(c) && !on.includes(c));
+      diff = miss.length || more.length ? `<br><span style="color:var(--danger);">⚠ 與課表不同：${[miss.length ? '少 ' + miss.map(nameOf).map(escHtml).join('、') : '', more.length ? '多 ' + more.map(nameOf).map(escHtml).join('、') : ''].filter(Boolean).join('；')}</span>` : '';
+    }
+    return `<label class="cb-label" style="padding:10px 2px;border-bottom:1px solid var(--border);"><input type="checkbox" ${r.on ? 'checked' : ''} onchange="mp.rows[${i}].on=this.checked;mpRenderRows()">
+      <span style="min-width:0;"><b>${d.getUTCMonth() + 1}/${d.getUTCDate()}（${'日一二三四五六'[d.getUTCDay()]}）${r.start}</b> ${escHtml(r.name)}${r.id ? ' <span class="badge badge-normal">已建立</span>' : ''}
+      <br><span class="text-sm text-muted">${r.id && !r.on ? '勾選＝用新名單取代現有名單' : `${codes.length} 人：${codes.map(nameOf).map(escHtml).join('、')}`}</span><span class="text-sm">${diff}</span></span></label>`;
+  }).join('');
+  const on = mp.rows.filter(r => r.on), n = on.filter(r => !r.id).length, u = on.length - n;
+  document.getElementById('mp-go').textContent = !on.length ? '請勾選場次' : [n ? `建立 ${n} 場` : '', u ? `更新 ${u} 場名單` : ''].filter(Boolean).join('、');
+  document.getElementById('mp-go').disabled = !on.length;
+}
+async function mpApply() {
+  const on = mp.rows.filter(r => r.on), add = on.filter(r => !r.id), upd = on.filter(r => r.id), btn = document.getElementById('mp-go'), alertEl = document.getElementById('mp-alert');
+  if (!on.length || !confirm(`${mp.month}：${[add.length ? `建立 ${add.length} 場會議` : '', upd.length ? `取代 ${upd.length} 場現有的出席名單` : ''].filter(Boolean).join('，')}。確定嗎？`)) return;
+  const place = ([...store.meetings].sort((a, b) => b.date.localeCompare(a.date)).find(m => m.location) || {}).location || '';
+  btn.disabled = true; let ok = 0; const bad = [];
+  for (const r of on) {
+    btn.textContent = `處理中 ${ok + bad.length + 1} / ${on.length}`;
+    const attendees = mpAttendees(r).join(','), k = MP_KINDS[r.kind];
+    try {
+      if (r.id) {
+        await notionFetch('PATCH', `/db/meetings/rows/${r.id}`, { attendees });
+        store.meetings.find(m => (m.notionId || m.id) == r.id).attendees = attendees;
+      } else {
+        const o = { name: k.name, date: r.date, type: k.type, start: k.start, end: k.end, location: place, chair: '', speaker: '', recorder: '', attendees };
+        const res = await notionFetch('POST', '/db/meetings/rows', o);
+        store.meetings.push({ ...o, notionId: res.id, id: res.id });
+      }
+      ok++;
+    } catch (e) { console.error(e); bad.push(`${r.date} ${r.name}`); }
+  }
+  btn.disabled = false;
+  saveStore(); renderAdminMeetings(); populateCheckinSelects(); populateRecordSelects(); mpInit();
+  alertEl.innerHTML = `<div class="alert alert-${bad.length ? 'error' : 'success'}">✓ 完成 ${ok} 場。${bad.length ? `<br>${bad.length} 場沒有成功，請再勾選一次：${bad.map(escHtml).join('、')}` : ''}</div>`;
+}
+// 匯入課表：依員工代碼寫入開始、結束日期；名單沒有的人會新增
+async function mpImport(file) {
+  const alertEl = document.getElementById('mp-alert'), input = document.getElementById('mp-csv');
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer(); let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('big5').decode(buf); }
+    const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()).map(l => l.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
+    const at = n => rows[0].indexOf(n), iN = at('姓名'), iC = at('員工代碼'), iS = at('開始日期'), iE = at('結束日期');
+    if ([iN, iC, iS, iE].some(i => i < 0)) throw new Error('課表需要「姓名、員工代碼、開始日期、結束日期」四欄');
+    const day = v => { const m = String(v).match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
+    const list = rows.slice(1).map(r => ({ name: r[iN], code: r[iC], start: day(r[iS]), end: day(r[iE]) })), wrong = list.filter(x => !x.name || !x.code || !x.start || !x.end || x.start > x.end);
+    if (wrong.length) throw new Error(`有 ${wrong.length} 列資料不完整：${wrong.slice(0, 5).map(x => x.name || x.code || '空白').join('、')}`);
+    const clash = list.filter(x => store.persons.some(p => p.code === x.code && p.name.trim() !== x.name));
+    if (clash.length) throw new Error(`代碼與姓名對不起來，請先確認：${clash.map(x => x.name + ' ' + x.code).join('、')}`);
+    const jobs = list.flatMap(x => { const ps = store.persons.filter(p => p.code === x.code); return ps.length ? ps.filter(p => p.start !== x.start || p.end !== x.end).map(p => ({ x, p })) : [{ x }]; });
+    if (!jobs.length) { showAlert(alertEl, 'success', '課表已是最新，沒有需要更新的人。'); return; }
+    const fresh = jobs.filter(j => !j.p);
+    if (!confirm(`課表共 ${list.length} 人，將在 Notion 人員名單更新 ${jobs.length - fresh.length} 筆的輪訓日期${fresh.length ? `，並新增 ${fresh.length} 人：${fresh.map(j => j.x.name).join('、')}` : ''}。確定嗎？`)) return;
+    await notionFetch('POST', '/admin/roster-columns', {});
+    let ok = 0; const bad = [];
+    for (const { x, p } of jobs) {
+      alertEl.innerHTML = `<div class="alert alert-info">匯入中 ${ok + bad.length + 1} / ${jobs.length}，請不要關閉網頁</div>`;
+      try {
+        if (p) { await notionFetch('PATCH', `/db/persons/rows/${p.notionId}`, { start: x.start, end: x.end }); Object.assign(p, { start: x.start, end: x.end }); }
+        else { const o = { name: x.name, code: x.code, dept: '醫教部', jobtitle: 'Clerk', start: x.start, end: x.end }, r = await notionFetch('POST', '/db/persons/rows', o); store.persons.push({ ...o, title: o.jobtitle, notionId: r.id }); }
+        ok++;
+      } catch (e) { console.error(e); bad.push(x.name); }
+    }
+    mpInit();
+    alertEl.innerHTML = `<div class="alert alert-${bad.length ? 'error' : 'success'}">✓ 已更新 ${ok} 筆。${bad.length ? `沒有成功：${bad.map(escHtml).join('、')}，請再匯入一次，只會補沒成功的。` : ''}</div>`;
+  } catch (e) { alertEl.innerHTML = `<div class="alert alert-error">${escHtml(e.message)}</div>`; }
+  finally { input.value = ''; }
+}
+
 function editAttendees(meetingId) {
   const m = store.meetings.find(m => (m.notionId||m.id) == meetingId);
   if (!m) return;
   document.getElementById('attendees-meeting-name').textContent = `${m.name}（${m.date}）`;
   // 目前已設定的出席人員（員工代碼，逗號分隔）
-  const currentCodes = (m.attendees||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const parsed = parseAttendees(m.attendees), currentCodes = parsed.codes;
   const list = document.getElementById('attendees-list');
-  list.innerHTML = store.persons.map(p => `
+  const order = [...store.persons].sort((a, b) => currentCodes.includes(b.code) - currentCodes.includes(a.code));   // 已勾選的排前面
+  list.innerHTML = (parsed.unknown.length ? `<div class="alert alert-error">名單裡找不到：${parsed.unknown.map(escHtml).join('、')}。儲存後會移除，請改勾選正確的人。</div>` : '') + order.map(p => `
     <label class="cb-label" style="padding:6px 4px;border-bottom:1px solid var(--border);">
       <input type="checkbox" name="attendee" value="${escHtml(p.code)}" ${currentCodes.includes(p.code)?'checked':''}>
       <span>${escHtml(p.name)}　<span class="text-sm text-muted">${escHtml(p.dept||'')} ${escHtml(p.title||'')}</span></span>
@@ -1612,7 +1780,7 @@ function editAttendees(meetingId) {
 
 async function saveAttendees() {
   const meetingId = document.getElementById('attendees-list').dataset.meetingId;
-  const checked = Array.from(document.querySelectorAll('input[name="attendee"]:checked')).map(cb => cb.value);
+  const checked = [...new Set(Array.from(document.querySelectorAll('input[name="attendee"]:checked')).map(cb => cb.value))];
   const attendees = checked.join(',');
   showGlobalLoading('儲存中…');
   try {
@@ -1620,6 +1788,7 @@ async function saveAttendees() {
     const m = store.meetings.find(m => (m.notionId||m.id) == meetingId);
     if (m) m.attendees = attendees;
     closeModal('modal-attendees');
+    renderAdminMeetings();
     populateCheckinSelects();
   } finally { hideGlobalLoading(); }
 }
@@ -1651,7 +1820,7 @@ function populateCheckinSelects() {
     const meeting = store.meetings.find(m => (m.notionId||m.id) == meetingId);
     let persons = store.persons;
     if (meeting && meeting.attendees) {
-      const codes = meeting.attendees.split(',').map(s=>s.trim()).filter(Boolean);
+      const codes = parseAttendees(meeting.attendees).codes;
       if (codes.length > 0) persons = store.persons.filter(p => codes.includes(p.code));
     }
     ns.innerHTML = '<option value="">— 請選擇姓名 —</option>' +
