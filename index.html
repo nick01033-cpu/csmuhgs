@@ -1189,6 +1189,39 @@
       </div>
     </div>
 
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="section-divider" style="margin-top:0;">用簽名檔一次簽核</div>
+      <div class="form-group" id="bs-saved-box" style="display:none;">
+        <label>這台電腦存好的簽名</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="bs-saved" onchange="bsUseSaved()" style="flex:1;min-width:160px;"></select>
+          <button class="btn btn-outline btn-sm" onclick="bsForget()">從這台電腦移除</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="required">主持人姓名</label>
+        <input type="text" id="bs-name" placeholder="例如：王小明" oninput="bsRender()">
+      </div>
+      <div class="form-group">
+        <label class="required">簽名檔（JPG 或 PNG，白紙簽名拍照也可以）</label>
+        <input type="file" id="bs-file" accept="image/png,image/jpeg,image/webp" onchange="bsLoadFile(this.files[0])">
+        <img id="bs-preview" alt="簽名預覽" style="display:none;margin-top:10px;max-width:290px;width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#fff;">
+        <label class="cb-label" style="margin-top:8px;"><input type="checkbox" id="bs-remember"><span>記住在這台電腦，下次不用再上傳（共用電腦請勿勾選）</span></label>
+      </div>
+      <div class="form-group">
+        <label>待簽核紀錄（自動勾選主持人姓名相符的）</label>
+        <div id="bs-list"></div>
+      </div>
+      <div class="form-group">
+        <label>簽註意見（選填，會寫入每一筆勾選的紀錄）</label>
+        <textarea id="bs-note" rows="2"></textarea>
+      </div>
+      <div id="bs-alert"></div>
+      <div style="display:flex;justify-content:flex-end;"><button class="btn btn-primary" id="bs-apply" onclick="bsApply()">套用簽名</button></div>
+    </div>
+
+    <div class="section-divider">逐筆手寫簽核</div>
+
     <div class="card">
       <div class="form-group">
         <label class="required">選擇會議紀錄</label>
@@ -1877,6 +1910,7 @@ async function verifyAdmin() {
 function logoutAdmin() {
   isAdmin = false;
   adminKey = '';
+  bsReset();
   reloadPrivate().catch(e => console.error(e));
   document.getElementById('adminBadge').classList.remove('show');
   document.getElementById('logoutBtn').classList.remove('show');
@@ -2815,7 +2849,132 @@ function isChairCanvasEmpty() {
   return !chairSignCtx.getImageData(0, 0, canvas.width, canvas.height).data.some(v => v !== 0);
 }
 
+/* ── 用簽名檔一次簽核 ─────────────────────────────────────────
+   簽名圖存成 "img1:" + PNG；存在這台電腦的簽名只放 localStorage，登入管理員後才會顯示 */
+const BS_KEY = 'csmuhgs_chair_signs';
+let bsImage = '';
+function bsSaved() { try { return JSON.parse(localStorage.getItem(BS_KEY) || '{}'); } catch (e) { return {}; } }
+function bsStore(o) { try { localStorage.setItem(BS_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
+function bsSetImage(src) {
+  bsImage = src || '';
+  const im = document.getElementById('bs-preview');
+  im.style.display = src ? 'block' : 'none';
+  if (src) im.src = src; else im.removeAttribute('src');
+}
+function bsReset() {
+  bsSetImage('');
+  ['bs-name', 'bs-note', 'bs-file'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('bs-remember').checked = false;
+  document.getElementById('bs-alert').innerHTML = '';
+  document.getElementById('bs-list').innerHTML = '';
+}
+function bsRefreshSaved(pick) {
+  const names = isAdmin ? Object.keys(bsSaved()) : [], sel = document.getElementById('bs-saved');
+  document.getElementById('bs-saved-box').style.display = names.length ? '' : 'none';
+  sel.innerHTML = '<option value="">— 選擇簽名 —</option>' + names.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
+  sel.value = names.includes(pick) ? pick : '';
+}
+function bsUseSaved() {
+  const n = document.getElementById('bs-saved').value;
+  document.getElementById('bs-file').value = '';
+  document.getElementById('bs-name').value = n;
+  bsSetImage(n ? bsSaved()[n] : '');
+  bsRender();
+}
+function bsForget() {
+  const n = document.getElementById('bs-saved').value;
+  if (!n) { alert('請先選擇要移除的簽名'); return; }
+  if (!confirm(`要從這台電腦移除「${n}」的簽名嗎？已簽核的紀錄不受影響。`)) return;
+  const o = bsSaved(); delete o[n]; bsStore(o);
+  bsReset(); bsRefreshSaved(); bsRender();
+}
+// 去掉紙張底色與陰影、裁掉空白，置中成與手寫板相同的比例
+async function bsLoadFile(file) {
+  const alertEl = document.getElementById('bs-alert');
+  alertEl.innerHTML = ''; bsSetImage('');
+  document.getElementById('bs-saved').value = '';
+  if (!file) return;
+  try {
+    const url = URL.createObjectURL(file), im = new Image();
+    try { im.src = url; await im.decode(); } finally { URL.revokeObjectURL(url); }
+    const k = Math.min(1, 1400 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+    const mk = (a, b) => { const c = document.createElement('canvas'); c.width = a; c.height = b; return c; };
+    const c = mk(w, h), x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+    const px = x.getImageData(0, 0, w, h), d = px.data, N = 16, bw = Math.ceil(w / N), bh = Math.ceil(h / N), bg = new Float32Array(bw * bh);
+    const g = i => d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+    for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const b = (y / N | 0) * bw + (q / N | 0); bg[b] = Math.max(bg[b], g((y * w + q) * 4)); }
+    const bg2 = bg.map((_, i) => { const cx = i % bw, cy = i / bw | 0; let m = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const X = cx + b, Y = cy + a; if (X >= 0 && Y >= 0 && X < bw && Y < bh) m = Math.max(m, bg[Y * bw + X]); } return m; });
+    const rows = new Uint32Array(h), cols = new Uint32Array(w); let ink = 0;
+    for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) {
+      const i = (y * w + q) * 4, r = g(i) / Math.max(40, bg2[(y / N | 0) * bw + (q / N | 0)]), v = Math.max(0, Math.min(1, (r - .5) / .25));
+      d[i] = d[i + 1] = d[i + 2] = Math.round(v * 5) * 51; d[i + 3] = 255;
+      if (v < .5) { rows[y]++; cols[q]++; ink++; }
+    }
+    if (ink < 60 || ink > w * h * .5) throw new Error('blank');
+    x.putImageData(px, 0, 0);
+    const edge = a => { let s = 0, e = a.length - 1; while (s < e && a[s] < 2) s++; while (e > s && a[e] < 2) e--; return [s, e]; };
+    const [y0, y1] = edge(rows), [x0, x1] = edge(cols), sw = x1 - x0 + 1, sh = y1 - y0 + 1;
+    let out = '', W = 870;
+    do {
+      const H = Math.round(W * 160 / 580), o = mk(W, H), z = o.getContext('2d'), s = Math.min(W * .92 / sw, H * .88 / sh);
+      z.fillStyle = '#fff'; z.fillRect(0, 0, W, H); z.imageSmoothingQuality = 'high';
+      z.drawImage(c, x0, y0, sw, sh, (W - sw * s) / 2, (H - sh * s) / 2, sw * s, sh * s);
+      out = o.toDataURL('image/png'); W = Math.round(W * .8);
+    } while (out.length > 45000 && W > 200);          // Notion 單欄可讀回上限 50,000 字
+    if (out.length > 45000) throw new Error('big');
+    bsSetImage(out);
+  } catch (e) {
+    showAlert(alertEl, 'error', e.message === 'blank' ? '圖片裡找不到清楚的簽名，請換一張白底、只有簽名的圖。' : '這個檔案無法使用，請改用 JPG 或 PNG。');
+    document.getElementById('bs-file').value = '';
+  }
+}
+function bsRender() {
+  const el = document.getElementById('bs-list'), squash = s => String(s || '').replace(/\s/g, ''), name = squash(document.getElementById('bs-name').value);
+  const list = isAdmin ? store.records.filter(r => !r.chairSignature) : [];
+  el.innerHTML = list.length ? list.map(r => {
+    const c = r.content || {}, chair = squash(c.chair), hit = name.length > 1 && chair.includes(name), id = r.notionId || r.id;
+    return `<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--border);padding:8px 2px;">
+      <label class="cb-label" style="flex:1;"><input type="checkbox" name="bs-rec" value="${escHtml(id)}" ${hit ? 'checked' : ''} ${c.__truncated ? 'disabled' : ''} onchange="bsCount()">
+      <span>${escHtml(c.date || '')} ${escHtml(r.meetingName)}<br><span class="text-sm text-muted">主持人：${escHtml(c.chair || '未填')}・紀錄人：${escHtml(r.recorder)}${c.__truncated ? '・內容不完整，無法簽核' : ''}</span></span></label>
+      <button class="btn btn-outline btn-sm" onclick="viewRecord('${escHtml(id)}')">查看</button></div>`;
+  }).join('') : '<div class="text-sm text-muted">目前沒有待簽核的紀錄。</div>';
+  bsCount();
+}
+function bsPicked() { return [...document.querySelectorAll('input[name="bs-rec"]:checked')].map(x => x.value); }
+function bsCount() { document.getElementById('bs-apply').textContent = `套用簽名到勾選的 ${bsPicked().length} 筆`; }
+async function bsApply() {
+  const alertEl = document.getElementById('bs-alert'), btn = document.getElementById('bs-apply');
+  const name = document.getElementById('bs-name').value.trim(), note = document.getElementById('bs-note').value.trim(), image = bsImage;
+  const recs = bsPicked().map(id => store.records.find(r => (r.notionId || r.id) == id)).filter(Boolean);
+  if (!name) { showAlert(alertEl, 'error', '請填寫主持人姓名'); return; }
+  if (!image) { showAlert(alertEl, 'error', '請上傳簽名檔'); return; }
+  if (!recs.length) { showAlert(alertEl, 'error', '請勾選要簽核的紀錄'); return; }
+  const squash = s => String(s || '').replace(/\s/g, ''), odd = recs.filter(r => !squash(r.content.chair).includes(squash(name)));
+  if (!confirm(`要把「${name}」的簽名套用到 ${recs.length} 筆紀錄嗎？\n請確認主持人已同意簽核這些紀錄。` +
+    (odd.length ? `\n\n⚠ 其中 ${odd.length} 筆填寫的主持人不是「${name}」：\n` + odd.map(r => `${r.content.date || ''} ${r.meetingName}（${r.content.chair || '未填'}）`).join('\n') : ''))) return;
+  let remembered = true;
+  if (document.getElementById('bs-remember').checked) { const o = bsSaved(); o[name] = image; remembered = bsStore(o); }
+  btn.disabled = true;
+  let ok = 0; const bad = [];
+  for (const r of recs) {                              // 一筆一筆送，避免超過 Notion 的速度限制
+    btn.textContent = `簽核中 ${ok + bad.length + 1} / ${recs.length}`;
+    try {
+      await updateRecordChairSign(r.notionId || r.id, { chairName: name, chairNote: note, chairSignature: 'img1:' + image, chairTime: new Date().toLocaleString('zh-TW') });
+      ok++;
+    } catch (e) { console.error(e); bad.push(`${r.content.date || ''} ${r.meetingName}`); }
+  }
+  btn.disabled = false;
+  populateChairRecordSelect();
+  renderRecordsList();
+  bsRefreshSaved(name);
+  alertEl.innerHTML = `<div class="alert alert-${bad.length ? 'error' : 'success'}">✓ 已簽核 ${ok} 筆。` +
+    (bad.length ? `<br>${bad.length} 筆沒有成功，仍在待簽核清單，請再試一次：${bad.map(escHtml).join('、')}` : '') + (remembered ? '' : '<br>這台電腦無法記住簽名，下次請再上傳。') + '</div>';
+}
+
 function populateChairRecordSelect() {
+  bsRefreshSaved(document.getElementById('bs-saved').value);
+  bsRender();
   const sel = document.getElementById('chair-record-select');
   const unsigned = store.records.filter(r => !r.chairSignature);
   const signed = store.records.filter(r => r.chairSignature);
@@ -3907,6 +4066,7 @@ window.addEventListener('hashchange', openEditLink);
     if (!s) return 'empty';
     if (typeof s !== 'string') return 'broken';
     if (s.slice(0, 5) === 'sig1:') return parseSig(s) ? 'vector' : 'broken';
+    if (s.slice(0, 5) === 'img1:') return /^img1:data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(s) ? 'vector' : 'broken';   // 上傳的簽名檔
     if (isRasterOk(s)) return 'ok';
     var r = repairCache[repairKey(s)];
     if (r) return r.partial ? 'partial' : 'repaired';
@@ -3915,6 +4075,7 @@ window.addEventListener('hashchange', openEditLink);
   // 取得可顯示的圖片來源（找不到回 null）
   function sigSrc(s, scale) {
     var st = sigStatus(s);
+    if (st === 'vector' && s.slice(0, 5) === 'img1:') return s.slice(5);
     if (st === 'vector') return sigToPng(s, scale || 3);
     if (st === 'ok') return s;
     if (st === 'repaired' || st === 'partial') return repairCache[repairKey(s)].url;
@@ -4090,7 +4251,7 @@ window.addEventListener('hashchange', openEditLink);
     if (box) {
       Array.prototype.forEach.call(box.querySelectorAll('img'), function (img) {
         var raw = img.getAttribute('src') || '';
-        if (raw.slice(0, 5) !== 'sig1:' && raw.slice(0, 11) !== 'data:image/') return;
+        if (raw.slice(0, 5) !== 'sig1:' && raw.slice(0, 5) !== 'img1:' && raw.slice(0, 11) !== 'data:image/') return;
         var src = sigSrc(raw, 3);
         if (src) { img.src = src; return; }
         var d = document.createElement('div');
@@ -4178,7 +4339,7 @@ window.addEventListener('hashchange', openEditLink);
           }).join('') + '</tbody></table>';
       }
       var html = '<div class="text-sm" style="margin-bottom:12px;line-height:1.9;">' +
-        '✅ 新版向量簽名：<b>' + vec + '</b> 筆（不會再損毀）<br>' +
+        '✅ 新版簽名：<b>' + vec + '</b> 筆（不會再損毀）<br>' +
         '✅ 舊版圖片但完整：<b>' + ok + '</b> 筆<br>' +
         '🟡 已部分修復（建議重簽）：<b>' + partial.length + '</b> 筆<br>' +
         '❌ 無法修復，必須重簽：<b>' + broken.length + '</b> 筆</div>';
