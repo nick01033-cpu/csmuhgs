@@ -1640,13 +1640,15 @@ let mp = null;
 const mpKind = m => m.type === '期刊討論會' ? 'journal' : m.name.includes('午會') ? 'noon' : 'morning';
 const mpUniq = list => [...new Map(list.map(p => [p.code, p])).values()];
 const mpRotates = p => /clerk|pgy|見習|姊妹校/i.test(p.title) || p.title.trim() === 'R';
+// 日期可只填一邊：沒填開始日＝一直都在，沒填結束日＝持續參加
+const mpActive = (p, date) => (!p.start || p.start <= date) && (!p.end || date <= p.end);
 function mpInit() {
   const el = document.getElementById('mp-month');
   if (!el.value) {                                     // 每月 15 日以後預設排下個月
     const [y, m, d] = todayTW().split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + (d >= 15 ? 1 : 0), 1));
     el.value = t.toISOString().slice(0, 7);
   }
-  const month = el.value, all = mpUniq(store.persons), dated = all.filter(p => p.start && p.end), free = all.filter(p => !(p.start && p.end));
+  const month = el.value, all = mpUniq(store.persons), dated = all.filter(p => mpRotates(p) && (p.start || p.end)), free = all.filter(p => !dated.includes(p));
   // 固定人員：沿用最近一個有名單的月份、同類會議出現過的人
   const recent = noon => {
     const ms = store.meetings.filter(m => m.attendees && m.date.slice(0, 7) <= month && (mpKind(m) === 'noon') === noon);
@@ -1668,18 +1670,18 @@ function mpInit() {
   mpRender();
 }
 function mpAttendees(row) {
-  const s = mp.dated.filter(p => p.start <= row.date && row.date <= p.end).map(p => p.code);
-  return [...new Set([...s, ...mp.extra, ...(row.kind === 'noon' ? mp.noon : mp.day)])];
+  const s = mp.dated.filter(p => mpActive(p, row.date)).map(p => p.code);
+  return [...new Set([...s, ...mp.extra, ...mp.fixed.filter(p => (row.kind === 'noon' ? mp.noon : mp.day).has(p.code) && mpActive(p, row.date)).map(p => p.code)])];
 }
 function mpToggle(set, code, on) { on ? mp[set].add(code) : mp[set].delete(code); mpRenderRows(); }
 function mpRender() {
   const box = (set, p) => `<label class="cb-label"><input type="checkbox" ${mp[set].has(p.code) ? 'checked' : ''} onchange="mpToggle('${set}', this.value, this.checked)" value="${escHtml(p.code)}"><span>${escHtml(p.name.trim())} <span class="text-sm text-muted">${escHtml(p.title)}</span></span></label>`;
   const grid = (set, list) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px;">${list.map(p => box(set, p)).join('')}</div>`;
-  const inMonth = mp.dated.filter(p => p.start.slice(0, 7) <= mp.month && mp.month <= p.end.slice(0, 7)), main = mp.others.filter(p => /pgy/i.test(p.title) || p.title.trim() === 'R'), rest = mp.others.filter(p => !main.includes(p));
-  document.getElementById('mp-note').innerHTML = inMonth.length ? `<div class="alert alert-info">課表：這個月有 ${inMonth.length} 位輪訓人員，會依日期自動排入。</div>`
-    : '<div class="alert alert-warn">這個月沒有課表資料，學生不會自動排入。請先匯入實習課表。</div>';
+  const inMonth = mp.dated.filter(p => (!p.start || p.start.slice(0, 7) <= mp.month) && (!p.end || mp.month <= p.end.slice(0, 7))), main = mp.others.filter(p => /pgy/i.test(p.title) || p.title.trim() === 'R'), rest = mp.others.filter(p => !main.includes(p));
+  document.getElementById('mp-note').innerHTML = inMonth.length ? `<div class="alert alert-info">課表：這個月有 ${inMonth.length} 位輪訓人員，會依日期自動排入。${inMonth.some(p => !p.end) ? `<br>⚠ 沒有填結束日，會一直排入：${inMonth.filter(p => !p.end).map(p => escHtml(p.name.trim())).join('、')}` : ''}</div>`
+    : '<div class="alert alert-warn">這個月沒有課表資料，學生不會自動排入。請匯入實習課表，或在 Notion 人員名單填 start、end。</div>';
   document.getElementById('mp-people').innerHTML =
-    (main.length ? `<div class="form-group"><label>這個月的 PGY 與住院醫師（請勾選）</label>${grid('extra', main)}</div>` : '') +
+    (main.length ? `<div class="form-group"><label>這個月的 PGY 與住院醫師（沒有在 Notion 填日期的，請在這裡勾選）</label>${grid('extra', main)}</div>` : '') +
     `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">固定人員（沿用上次名單，有異動才需要改）</summary>
       <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">晨會與期刊討論會</div>${grid('day', mp.fixed)}
       <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">午會</div>${grid('noon', mp.fixed)}</details>` +
@@ -1690,7 +1692,7 @@ function mpRenderRows() {
   document.getElementById('mp-rows').innerHTML = mp.rows.map((r, i) => {
     const codes = mpAttendees(r), d = new Date(r.date + 'T00:00:00Z'); let diff = '';
     if (r.id) {
-      const now = parseAttendees((store.meetings.find(m => (m.notionId || m.id) == r.id) || {}).attendees), on = mp.dated.filter(p => p.start <= r.date && r.date <= p.end).map(p => p.code);
+      const now = parseAttendees((store.meetings.find(m => (m.notionId || m.id) == r.id) || {}).attendees), on = mp.dated.filter(p => mpActive(p, r.date)).map(p => p.code);
       const miss = on.filter(c => !now.codes.includes(c)), more = mp.dated.map(p => p.code).filter(c => now.codes.includes(c) && !on.includes(c));
       diff = miss.length || more.length ? `<br><span style="color:var(--danger);">⚠ 與課表不同：${[miss.length ? '少 ' + miss.map(nameOf).map(escHtml).join('、') : '', more.length ? '多 ' + more.map(nameOf).map(escHtml).join('、') : ''].filter(Boolean).join('；')}</span>` : '';
     }
