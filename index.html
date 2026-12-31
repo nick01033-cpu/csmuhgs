@@ -33,7 +33,7 @@
 
   /* 功能列：電腦在左側；手機常用四項在底部、管理功能在上方橫列 */
   .admin-only { display:none; }
-  .admin-only.show { display:flex; }
+  .admin-only.show { display:flex; } #sh-stale.show { display:block; }
   nav { position:fixed; top:64px; left:0; bottom:0; width:220px; padding:20px 12px; background:var(--surface); border-right:1px solid var(--border); overflow-y:auto; z-index:90; }
   .nav-main, .nav-admin { flex-direction:column; gap:4px; }
   .nav-main { display:flex; }
@@ -329,6 +329,7 @@
 
 <!-- MAIN -->
 <main>
+  <div id="sh-stale" class="admin-only" aria-live="polite"></div>
 
   <!-- ===== 公告事項 ===== -->
   <div class="page active" id="page-announcements">
@@ -1553,6 +1554,7 @@ function showPage(id) {
   if (id === 'admin-check') ckRender();
   if (id === 'admin-announce') maInit();
   if (id === 'admin-records') { renderRecordsList(); renderCheckinRecords(); }
+  shCheck();
 }
 
 /* ============================================================
@@ -1668,7 +1670,7 @@ async function saveAnnouncement() {
   const title = document.getElementById('ann-title').value.trim();
   const content = document.getElementById('ann-content').value.trim();
   if (!title || !content) { alert('請填寫標題與內容'); return; }
-  const editId = document.getElementById('ann-edit-id').value, was = editId && store.announcements.find(a => a.notionId == editId), keep = was && maParse(was).sheet;   // 總表設定不能因編輯文字而遺失
+  const editId = document.getElementById('ann-edit-id').value, was = editId && store.announcements.find(a => a.notionId == editId), old = was ? maParse(was) : {}, keep = old.sheet && (old.attachment === document.getElementById('ann-attachment').value.trim() ? old.sheet : { ...old.sheet, sig: '' });   // 總表設定不能因編輯文字而遺失
   const obj = {
     id: editId || Date.now(),
     title,
@@ -1758,6 +1760,7 @@ async function saveMeeting() {
 }
 
 function renderAdminMeetings() {
+  shCheck();
   const el = document.getElementById('adminMeetingList');
   if (!store.meetings.length) {
     el.innerHTML = `<div class="empty-state"><div class="empty-title">尚無會議場次</div></div>`;
@@ -1812,6 +1815,7 @@ const mpRotates = p => /clerk|pgy|見習|姊妹校/i.test(p.title) || p.title.tr
 // 日期可只填一邊：沒填開始日＝一直都在，沒填結束日＝持續參加
 const mpActive = (p, date) => (!p.start || p.start <= date) && (!p.end || date <= p.end);
 function mpInit() {
+  shCheck();
   const el = document.getElementById('mp-month');
   if (!el.value) {                                     // 每月 15 日以後預設排下個月
     const [y, m, d] = todayTW().split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + (d >= 15 ? 1 : 0), 1));
@@ -1963,10 +1967,16 @@ function maInit() {
     document.getElementById('ma-text').value = txt && txt !== old.title.trim() ? txt : maText(month);
     document.getElementById('sh-on').checked = !cur.attachment || !!cur.sheet;   // 已有自己上傳的檔案就先不取代
     shToggle();
-  } else if (!document.getElementById('ma-text').value.trim()) document.getElementById('ma-text').value = maText(month);
+  } else {
+    if (!document.getElementById('ma-text').value.trim()) document.getElementById('ma-text').value = maText(month);
+    if (sh && sh.month === month && document.getElementById('sh-on').checked) shForm();
+  }
+  const has = document.getElementById('ma-text').value;    // 公告文字不自動改寫，場次對不上時提醒
+  if (old && n && maText(month).split('\n').some(l => /^(晨會|午會|期刊討論會)/.test(l) && !has.includes(l))) document.getElementById('ma-note').innerHTML += '<div class="alert alert-warn">下方公告文字的場次和目前安排不同。按「重新帶入場次」可換成最新內容，自己加的文字會被取代。</div>';
+  shCheck();
 }
 function shToggle() { const on = document.getElementById('sh-on').checked; document.getElementById('sh-box').style.display = on ? '' : 'none'; const m = document.getElementById('ma-month').value; if (on && m && (!sh || sh.month !== m)) shInit(m); }
-function maFill() { document.getElementById('ma-text').value = maText(document.getElementById('ma-month').value); }
+function maFill() { document.getElementById('ma-text').value = maText(document.getElementById('ma-month').value); maInit(); }
 async function uploadPlain(file) {
   const fd = new FormData(); fd.append('file', file);
   const r = await fetch(`${WORKER}/upload`, { method: 'POST', headers: { 'X-App-Key': APP_KEY, ...(adminKey ? { 'X-Admin-Key': adminKey } : {}) }, body: fd });
@@ -1988,13 +1998,13 @@ async function maPublish() {
       await shStoreMplus();
       const cv = shDraw(), png = await shBlob(cv, 'image/png'), pdf = await shPdf(cv);
       const a = await uploadPlain(new File([png], title + '.png', { type: 'image/png' })), b = await uploadPlain(new File([pdf], title + '.pdf', { type: 'application/pdf' }));
-      const { month: _m, mplus: _p, ...sheet } = sh;
+      const { month: _m, mplus: _p, ...sheet } = sh; sheet.visit = sh.visit.filter(v => v.n.trim()); sheet.sig = shSig(sh);
       extra = { image: a.url, attachment: b.url, attachmentName: title, sheet };
     }
     if (file) {
       btn.textContent = '上傳檔案中…';
       const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.pdf'])[0].toLowerCase(), up = await uploadPlain(new File([file], title + ext, { type: file.type || 'application/pdf' }));
-      extra = { image: /^image\//.test(file.type) ? up.url : '', attachment: up.url, attachmentName: title, ...(p.sheet ? { sheet: p.sheet } : {}) };
+      extra = { image: /^image\//.test(file.type) ? up.url : '', attachment: up.url, attachmentName: title, ...(p.sheet ? { sheet: { ...p.sheet, sig: '' } } : {}) };
     }
     const obj = { title, content: JSON.stringify({ text, ...extra }), level: old ? old.level : '重要', author: old && old.author || '秘書', date: old && old.date ? old.date.replace(/\//g, '-') : todayTW(), pinned: !!(old && old.pinned) };
     if (old) await updateAnnouncement(old.notionId, obj); else await createAnnouncement({ id: Date.now(), ...obj });
@@ -2015,7 +2025,7 @@ const SH_DEFAULT = {
     ['217 彭正明', '', '217 彭正明', '216 吳坤達', '217 馬靜儀', ''],
     ['216 馬靜儀', '', '217 彭正明\n(苑裡李) 吳坤達', '', '', '']],
   fixed: '每週一、二 08:00 | 行政大樓 10F 會議室 | 晨會：New Pt／Post-OP 病例報告\n隔週一 14:00 | 行政大樓 6F 4605 會議室 | 甲狀腺癌多專科團隊會議\n隔週二 07:30 | 核醫大樓 8 樓會議室 | 肝癌多專科團隊會議\n每週三 07:30 | 行政大樓 7F 4705 會議室（大外科） | 單週 Grand Round／雙週 Mortality & Morbidity\n每週五 07:30 | 行政大樓 7F 4705 會議室 | 單週 消化系腫瘤疾病聯合討論會／雙週 胰胃癌多專科團隊討論會',
-  foreign: '', hide: null
+  visit: [], hide: null
 };
 const SH_HOLIDAY = { '01-01': '元旦', '02-28': '和平紀念日', '04-04': '兒童節', '05-01': '勞動節', '09-28': '教師節', '10-10': '國慶日', '10-25': '光復節', '12-25': '行憲紀念日' };
 const SH_TITLES = ['主任', '主治醫師', '專科護理師', '外科護理師', '個案管理師', '教育訓練師', '秘書'];
@@ -2024,28 +2034,52 @@ const SH_KIND = { morning: ['晨會', '#ffc93c'], noon: ['午會', '#ff9a7d'], j
 const SH_QR = '1fd8977f 10545541 174b855d 175efa5d 174e735d 10494341 1fd5557f 101c00 16ed7f4b 5005351 12c9dd16 19b5f251 136eb98c f9ef2c7 a784377 1a1c4612 1d6f453a 99125ae 15eef1b4 7bbfc34 964fdfc 10051f 1fd3535a 105fe319 174e0df7 17553239 175acea5 104ea78a 1fd6a5d2'.split(' ').map(h => parseInt(h, 16).toString(2).padStart(29, '0'));
 let sh = null;
 
-function shInit(month) {                                 // 固定資料沿用最近一次發布的總表
+function shState(month) {                                // 固定資料沿用最近一次發布的總表
   const done = store.announcements.map(a => ({ m: a.title.trim().slice(0, 6), s: maParse(a).sheet })).filter(x => x.s && x.m <= month.replace('-', '')).sort((a, b) => b.m.localeCompare(a.m));
   const last = done[0], same = last && last.m === month.replace('-', '') ? last.s : null, base = { ...SH_DEFAULT, ...(last ? last.s : {}) };
   const holi = Object.entries(SH_HOLIDAY).filter(([d]) => d.slice(0, 2) === month.slice(5)).map(([d, n]) => `${+d.slice(0, 2)}/${+d.slice(3)} ${n}`).join('\n');
   const cp = t => t && t.map(r => [...r]), past = base.from && base.opd2 && base.from.slice(0, 7) < month, mid = base.from && base.from.slice(0, 7) === month;   // 上個月的月中異動，這個月起就是正式門診表
-  sh = { month, opd: cp(past ? base.opd2 : base.opd), from: mid ? base.from : '', opd2: mid ? cp(base.opd2) : null, fixed: base.fixed, foreign: base.foreign, hide: base.hide, holi: same ? same.holi : holi, acts: same ? same.acts : '', topics: same ? { ...same.topics } : {}, mplus: {} };
-  if (!sh.hide) {                                        // 第一次：近三個月都不在出席名單的固定人員先不列
+  const s = { month, opd: cp(past ? base.opd2 : base.opd), from: mid ? base.from : '', opd2: mid ? cp(base.opd2) : null, fixed: base.fixed, visit: (base.visit || []).filter(v => !v.e || v.e.slice(0, 7) >= month).map(v => ({ ...v })), hide: base.hide, holi: same ? same.holi : holi, acts: same ? same.acts : '', topics: same ? { ...same.topics } : {}, mplus: {} };
+  if (!s.hide) {                                        // 第一次：近三個月都不在出席名單的固定人員先不列
     const seen = new Set(store.meetings.filter(m => m.attendees).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).flatMap(m => parseAttendees(m.attendees).codes));
-    sh.hide = shStaff(month).filter(p => !seen.has(p.code) && !p.start).map(p => p.code);
+    s.hide = shStaff(month).filter(p => !seen.has(p.code) && !p.start).map(p => p.code);
   }
+  return s;
+}
+// 總表上所有文字的指紋（去掉空白，不受字型與換行影響），發布時存起來，之後比對資料有沒有變
+function shSig(state) {
+  const c = document.createElement('canvas').getContext('2d'), keep = sh; let a = 0xdeadbeef, b = 0x41c6ce57;
+  c.fillText = t => { for (const ch of String(t).replace(/\s+/g, '')) { const n = ch.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677); } };
+  try { sh = state; shPaint(c, 1240); } finally { sh = keep; }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+function shCheck() {                                     // 這個月起已發布的總表，和目前的場次、名單不同就提醒
+  const el = document.getElementById('sh-stale'); if (!isAdmin) { el.innerHTML = ''; return; }
+  const now = todayTW().slice(0, 7).replace('-', '');
+  el.innerHTML = store.announcements.filter(a => /^\d{6}/.test(a.title.trim()) && a.title.trim().slice(0, 6) >= now && a.title.includes('活動總表')).map(a => {
+    const s = maParse(a).sheet, m = a.title.trim().slice(0, 4) + '-' + a.title.trim().slice(4, 6);
+    if (!s || s.sig === '' || maFind(m) !== a) return '';   // 自己上傳的檔案不比對
+    try { if (s.sig === shSig(shState(m))) return ''; } catch (e) { console.error(e); return ''; }
+    return `<div class="alert alert-warn" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><span style="flex:1;min-width:200px;"><b>${+m.slice(5)} 月總表需要更新</b><br>${s.sig ? '發布後，場次、名單或 M+ 有變動。' : '網站上的總表是舊版格式。'}</span><button class="btn btn-primary btn-sm" onclick="maOpen('${m}');document.getElementById('monthAnn').scrollIntoView()">查看並更新</button></div>`;
+  }).join('');
+}
+function shInit(month) { sh = shState(month); shForm(); }
+function shForm() {
+  const month = sh.month, noon = shNoon(month), lost = () => Object.keys(sh.topics).filter(k => sh.topics[k].trim() && !noon.some(m => shKey(m) === k));
+  noon.filter(m => !(sh.topics[shKey(m)] || '').trim()).forEach(m => { const k = lost().find(k => k.slice(0, 10) === m.date); if (k) { sh.topics[shKey(m)] = sh.topics[k]; delete sh.topics[k]; } });   // 午會只改時間：主題跟著走
   const ta = (k, label, rows, hint) => `<div class="form-group"><label for="sh-${k}">${label}</label><textarea id="sh-${k}" rows="${rows}" oninput="sh.${k}=this.value;shDraw()">${escHtml(sh[k])}</textarea><div class="text-sm text-muted">${hint}</div></div>`;
   document.getElementById('sh-form').innerHTML =
-    `<div class="form-group"><label>午會主題</label>${shNoon(month).map(m => `<div style="margin-bottom:10px;"><label class="text-sm" for="sh-t-${shKey(m)}">${mdw(m.date)} ${m.start}${m.end ? '–' + m.end : ''}</label><input type="text" id="sh-t-${shKey(m)}" placeholder="主題（講者或廠商）" value="${escHtml(sh.topics[shKey(m)] || '')}" oninput="sh.topics['${shKey(m)}']=this.value;shDraw()"></div>`).join('') || '<div class="text-sm text-muted">這個月沒有午會。請到「管理會議」的整月安排勾選午會場次。</div>'}</div>` +
-    ta('acts', '其他活動（研討會等，沒有就空白）', 2, '一行一項：日期 時間 名稱。例：1/16 13:00-17:30 研討會名稱') + `<div id="sh-miss"></div>` +
-    `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">放假日與外籍代訓</summary>${ta('holi', '放假日', 2, '一行一天：日期 名稱。農曆節日與補假請自行加上。')}${ta('foreign', '外籍代訓', 2, '一行一位：期間 | 姓名。過期的請刪除。')}</details>` +
+    `<div class="form-group"><label>午會主題</label>${shNoon(month).map(m => `<div style="margin-bottom:10px;"><label class="text-sm" for="sh-t-${shKey(m)}">${mdw(m.date)} ${m.start}${m.end ? '–' + m.end : ''}</label><input type="text" id="sh-t-${shKey(m)}" placeholder="主題（講者或廠商）" value="${escHtml(sh.topics[shKey(m)] || '')}" oninput="sh.topics['${shKey(m)}']=this.value;shDraw()"></div>`).join('') || '<div class="text-sm text-muted">這個月沒有午會。請到「管理會議」的整月安排勾選午會場次。</div>'}${lost().map(k => `<div class="alert alert-warn">${mdw(k.slice(0, 10))} 的午會已改期或刪除，原本的主題「${escHtml(sh.topics[k])}」不會印在總表上。改期的話，請填到新的日期。</div>`).join('')}</div>` +
+    ta('acts', '其他活動（研討會等，沒有就空白）', 2, '一行一項：日期 時間 名稱。例：1/16 13:00-17:30 研討會名稱') + `<div class="form-group"><label>外籍醫師代訓／觀摩（沒有就不用填，總表不會出現這一欄）</label><div id="sh-visit"></div><button type="button" class="btn btn-outline btn-sm" onclick="sh.visit.push({k:'代訓',n:'',o:'',s:'',e:''});shVisit();document.getElementById('sh-v-n'+(sh.visit.length-1)).focus()">＋ 新增外籍醫師</button><div class="text-sm text-muted">跨月的只要填一次，之後每個月自動帶入，結束後自動移除。</div></div>` + `<div id="sh-miss"></div>` +
+    `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">放假日</summary>${ta('holi', '放假日', 2, '一行一天：日期 名稱。農曆節日與補假請自行加上。')}</details>` +
     `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">門診表、固定會議、聯絡人（沿用上個月，有異動才需要改）</summary>
       <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">門診表（一行一診，院外用括號開頭）</div>${shGrid('opd')}
       <div class="form-group" style="margin-top:12px;"><label for="sh-from">月中有異動：從哪一天起改（沒有就空白）</label><input type="date" id="sh-from" value="${sh.from}" min="${month}-02" max="${month}-31" onchange="shFrom(this.value)"></div><div id="sh-opd2">${sh.from ? '<div class="text-sm" style="margin:0 0 4px;font-weight:600;">異動後的門診表</div>' + shGrid('opd2') : ''}</div>
       ${ta('fixed', '固定會議', 6, '一行一項：時間 | 地點 | 會議名稱')}
       <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">列在聯絡人的人員</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px;">${shStaff(month).map(p => `<label class="cb-label"><input type="checkbox" value="${escHtml(p.code)}" ${sh.hide.includes(p.code) ? '' : 'checked'} onchange="shHide(this)"><span>${escHtml(p.name.trim())} <span class="text-sm text-muted">${escHtml(p.title)}</span></span></label>`).join('')}</div></details>`;
+  shVisit();
   const miss = shPeople().filter(p => !shNo(p));
-  document.getElementById('sh-miss').innerHTML = miss.length ? `<div class="alert alert-warn">有 ${miss.length} 位沒有 M+ 號碼。學生請重新匯入課表；其他人在這裡填一次就會存起來，以後自動帶入。</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px;">${miss.map(p => `<label class="text-sm">${escHtml(p.name.trim())}（${escHtml(p.title)}）<input type="text" inputmode="numeric" maxlength="6" data-code="${escHtml(p.code)}" oninput="sh.mplus[this.dataset.code]=this.value.trim();shDraw()"></label>`).join('')}</div>` : '';
+  document.getElementById('sh-miss').innerHTML = miss.length ? `<div class="alert alert-warn">有 ${miss.length} 位沒有 M+ 號碼。學生請重新匯入課表；其他人在這裡填一次就會存起來，以後自動帶入。</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px;">${miss.map(p => `<label class="text-sm">${escHtml(p.name.trim())}（${escHtml(p.title)}）<input type="text" inputmode="numeric" maxlength="6" data-code="${escHtml(p.code)}" value="${escHtml(sh.mplus[p.code] || '')}" oninput="sh.mplus[this.dataset.code]=this.value.trim();shDraw()"></label>`).join('')}</div>` : '';
   shDraw();
 }
 const shGrid = k => `<div style="overflow-x:auto;"><table style="min-width:860px;width:100%;border-collapse:collapse;"><tr><th></th>${SH_DAYS.map(d => `<th style="padding:4px;">${d}</th>`).join('')}</tr>${SH_TIMES.map((t, i) => `<tr><th style="white-space:nowrap;padding:4px;">${t}</th>${sh[k][i].map((v, j) => `<td style="padding:3px;"><textarea rows="2" aria-label="${k === 'opd2' ? '異動後' : ''}${SH_DAYS[j]}${t}門診" style="min-height:0;padding:6px;" oninput="sh.${k}[${i}][${j}]=this.value;shDraw()">${escHtml(v)}</textarea></td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -2053,6 +2087,16 @@ function shFrom(v) {                                     // 填了日期才出�
   sh.from = v && v.slice(0, 7) === sh.month ? v : ''; if (sh.from && !sh.opd2) sh.opd2 = sh.opd.map(r => [...r]);
   document.getElementById('sh-opd2').innerHTML = sh.from ? '<div class="text-sm" style="margin:0 0 4px;font-weight:600;">異動後的門診表</div>' + shGrid('opd2') : ''; shDraw();
 }
+function shVisit() {                                      // 外籍醫師：一人一列
+  const f = (v, i, k, label, attr) => `<label class="text-sm">${label}<input id="sh-v-${k}${i}" value="${escHtml(v[k])}" ${attr} oninput="sh.visit[${i}].${k}=this.value;shVisitCheck();shDraw()"></label>`;
+  document.getElementById('sh-visit').innerHTML = sh.visit.map((v, i) => `<div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
+    <label class="text-sm">類別<select id="sh-v-k${i}" onchange="sh.visit[${i}].k=this.value;shDraw()">${['代訓', '觀摩'].map(k => `<option ${k === v.k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    ${f(v, i, 'n', '姓名', 'type="text" placeholder="例：Dr. Tan"')}${f(v, i, 'o', '國家／醫院（選填）', 'type="text"')}${f(v, i, 's', '開始日', 'type="date"')}${f(v, i, 'e', '結束日', 'type="date"')}
+    <button type="button" class="btn btn-outline btn-sm" style="align-self:end;" aria-label="移除第 ${i + 1} 位外籍醫師" onclick="sh.visit.splice(${i},1);shVisit();shDraw()">移除</button></div>`).join('') + '<div id="sh-v-note"></div>';
+  shVisitCheck();
+}
+const shVisitBad = v => !v.n.trim() ? (v.o.trim() || v.s || v.e ? '有一位還沒填姓名，不會列在總表上。' : '') : v.s && v.e && v.e < v.s ? `${v.n.trim()} 的結束日早於開始日。` : v.s && v.s.slice(0, 7) > sh.month ? `${v.n.trim()} 下個月以後才開始，這個月不會列出。` : v.e && v.e.slice(0, 7) < sh.month ? `${v.n.trim()} 在這個月之前已結束，不會列出。` : '';
+function shVisitCheck() { const t = sh.visit.map(shVisitBad).filter(Boolean); document.getElementById('sh-v-note').innerHTML = t.length ? `<div class="alert alert-warn">${t.map(escHtml).join('<br>')}</div>` : ''; }
 const shKey = m => `${m.date}-${m.start.replace(':', '')}`, shNoon = month => monthMeetings(month).filter(m => mpKind(m) === 'noon');
 function shHide(box) { sh.hide = sh.hide.filter(c => c !== box.value); if (!box.checked) sh.hide.push(box.value); shDraw(); }
 // 醫師與 PGY 的 M+ 固定是 80＋員工代碼後四碼（Y2307 → 802307）
@@ -2136,8 +2180,18 @@ function shPaint(c, W) {
   head('午會主題與特別活動', rx, yr); yr += 42;
   if (!acts.length) { T('本月無', rx, yr + 14, 22, { c: SUB }); yr += 34; }
   acts.forEach(a => { if (a.date) { T(`${mdw(a.date)} ${a.time}`, rx, yr + 14, 21, { b: 1, c: '#0a3fd6', w: rw }); yr += 28; } wrap(a.text || '活動', rw, 22, 1).forEach(s => { T(s, rx, yr + 14, 22, { b: 1 }); yr += 28; }); yr += 9; });
-  const fo = sh.foreign.split('\n').map(l => l.trim()).filter(Boolean);
-  if (fo.length) { yr += 8; head('外籍代訓', rx, yr); yr += 42; fo.forEach(l => { const [d, n] = l.includes('|') ? l.split('|').map(v => v.trim()) : ['', l]; wrap(n, rw, 22, 1).forEach(s => { T(s, rx, yr + 14, 22, { b: 1 }); yr += 27; }); if (d) { T(d, rx, yr + 12, 19, { c: SUB, w: rw }); yr += 26; } yr += 6; }); }
+  const fo = sh.visit.filter(v => v.n.trim() && !shVisitBad(v)).sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+  if (fo.length) {
+    yr += 8; head('外籍醫師代訓／觀摩', rx, yr); yr += 42;
+    fo.forEach(v => {
+      box(rx, yr, 56, 28, v.k === '觀摩' ? '#ffe9ad' : '#c5f0e9', 7); T(v.k, rx + 28, yr + 15, 19, { b: 1, a: 'center' });
+      wrap(v.n.trim(), rw - 66, 22, 1).forEach(t => { T(t, rx + 66, yr + 14, 22, { b: 1 }); yr += 28; });
+      const when = v.s && v.e ? (v.s === v.e ? mdw(v.s) : `${md(v.s)} – ${md(v.e)}`) : v.s ? `${md(v.s)} 起` : v.e ? `至 ${md(v.e)}` : '';
+      if (when) { T(when, rx + 66, yr + 12, 20, { b: 1, c: '#0a3fd6' }); yr += 26; }
+      if (v.o.trim()) wrap(v.o.trim(), rw - 66, 19).forEach(t => { T(t, rx + 66, yr + 12, 19, { c: SUB }); yr += 25; });
+      yr += 7;
+    });
+  }
   y = Math.max(yl, yr) + 14; rule(rx - 16, y0, rx - 16, y - 18);
 
   // 門診：每位醫師固定顏色，院內填色、院外只有外框
