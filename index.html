@@ -251,6 +251,8 @@
   #page-chair-sign .section-divider::before, #page-admin-meeting .section-divider::before, #page-admin-announce .section-divider::before, #page-admin-check .section-divider::before { background:#7d62f0; }
   .cal-day.has-meeting { background:var(--k); color:var(--text); } .cal-day.has-meeting:hover { background:var(--k); filter:brightness(.95); }
   .cal-day.today { background:var(--accent); color:#fff; } .cal-dot { display:none; } .cal-meeting-date-day { color:var(--text); }
+  .sh-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; margin-bottom:20px; } #sh-canvas { width:100%; border:1px solid var(--border2); display:block; }
+  @media (max-width:1100px) { .sh-grid { grid-template-columns:minmax(0,1fr); } }
   .ck-tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
   .ck-tiles div { background:var(--c); border-radius:22px; padding:16px 20px; font-weight:600; } .ck-tiles b { display:block; font-size:38px; line-height:1.15; font-variant-numeric:tabular-nums; }
   .ck-row { display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-bottom:1px solid var(--border); } .ck-row:last-child { border:0; } .ck-row > div { flex:1; min-width:0; }
@@ -817,12 +819,16 @@
 
     <div class="card" id="monthAnn">
       <div class="card-title">每月公告</div>
-      <div class="text-sm text-muted" style="margin-bottom:16px;">標題和場次會自動帶入。選好活動總表檔案，按一下就完成，不用先上傳雲端硬碟。</div>
+      <div class="text-sm text-muted" style="margin-bottom:16px;">活動總表和公告內容會自動產生。補上午會主題，看過預覽，按一下就發布。</div>
       <div class="form-row">
         <div class="form-group"><label for="ma-month">月份</label><input type="month" id="ma-month" onchange="maInit()"></div>
-        <div class="form-group"><label for="ma-file">活動總表檔案（PDF 或圖片，選填）</label><input type="file" id="ma-file" accept=".pdf,image/*"></div>
+        <div class="form-group"><label for="ma-file">改用自己的檔案（PDF 或圖片，選填）</label><input type="file" id="ma-file" accept=".pdf,image/*"></div>
       </div>
       <div id="ma-note"></div>
+      <label class="cb-label" style="margin-bottom:12px;"><input type="checkbox" id="sh-on" onchange="shToggle()"><span><b>自動產生活動總表</b>（發布時附上圖片與 PDF）</span></label>
+      <div id="sh-box"><div class="sh-grid"><div id="sh-form"></div>
+        <div><div id="sh-tight"></div><canvas id="sh-canvas" role="img" aria-label="活動總表預覽"></canvas>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" onclick="shSave('pdf')">下載 PDF</button><button class="btn btn-outline btn-sm" onclick="shSave('png')">下載圖片</button></div></div></div></div>
       <div class="form-group"><label for="ma-text">公告內容（可以修改）</label><textarea id="ma-text" rows="9"></textarea></div>
       <div id="ma-alert" aria-live="polite"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline" onclick="maFill()">重新帶入場次</button><button class="btn btn-primary" id="ma-go" onclick="maPublish()">發布公告</button></div>
@@ -874,7 +880,7 @@
       <div class="text-sm text-muted" style="margin-bottom:16px;">選月份後自動列出場次與出席名單，你只要改例外的部分。</div>
       <div class="form-row">
         <div class="form-group"><label>月份</label><input type="month" id="mp-month" onchange="mpInit()"></div>
-        <div class="form-group"><label>實習課表（CSV，有新課表才需要匯入）</label><input type="file" id="mp-csv" accept=".csv" onchange="mpImport(this.files[0])"></div>
+        <div class="form-group"><label>實習課表（CSV，有新課表才需要匯入；含 M+ 與級別）</label><input type="file" id="mp-csv" accept=".csv" onchange="mpImport(this.files[0])"></div>
       </div>
       <div id="mp-note"></div>
       <div id="mp-people"></div>
@@ -1112,13 +1118,13 @@ function todayTW() { return new Date(Date.now() + 8 * 3600e3).toISOString().slic
 
 // 存在瀏覽器的備份只留公開資料，不留會議紀錄（病人資料）與簽名
 function publicStore() {
-  return { persons: store.persons, announcements: store.announcements, meetings: store.meetings, checkins: [], records: [] };
+  return { persons: store.persons.map(({ mplus, ...p }) => p), announcements: store.announcements, meetings: store.meetings, checkins: [], records: [] };
 }
 
 // 登入或登出後重新讀取簽到與會議紀錄；後台依權限決定給多少內容
 async function reloadPrivate() {
   store.checkins = []; store.records = [];
-  await Promise.all([fetchCheckins(), fetchRecords()]);
+  await Promise.all([fetchCheckins(), fetchRecords(), fetchPersons()]);   // M+ 號碼只給管理員
 }
 
 // ── 我填過的紀錄：這台裝置記住每筆的專屬修改碼（只記會議名稱與日期，不記病人資料）──
@@ -1236,7 +1242,9 @@ async function fetchPersons() {
     dept: r.dept || '',
     title: r.jobtitle || r.title || '',
     start: (r.start || '').slice(0, 10),
-    end: (r.end || '').slice(0, 10)
+    end: (r.end || '').slice(0, 10),
+    level: r.level || '',
+    mplus: r.mplus || ''                                 // 只有管理員登入後才會有
   }));
 }
 
@@ -1660,7 +1668,7 @@ async function saveAnnouncement() {
   const title = document.getElementById('ann-title').value.trim();
   const content = document.getElementById('ann-content').value.trim();
   if (!title || !content) { alert('請填寫標題與內容'); return; }
-  const editId = document.getElementById('ann-edit-id').value;
+  const editId = document.getElementById('ann-edit-id').value, was = editId && store.announcements.find(a => a.notionId == editId), keep = was && maParse(was).sheet;   // 總表設定不能因編輯文字而遺失
   const obj = {
     id: editId || Date.now(),
     title,
@@ -1668,7 +1676,8 @@ async function saveAnnouncement() {
       text: content,
       image: document.getElementById('ann-image').value.trim(),
       attachment: document.getElementById('ann-attachment').value.trim(),
-      attachmentName: document.getElementById('ann-attachment-name').value.trim()
+      attachmentName: document.getElementById('ann-attachment-name').value.trim(),
+      ...(keep ? { sheet: keep } : {})
     }),
     level: document.getElementById('ann-level').value,
     author: document.getElementById('ann-author').value.trim(),
@@ -1896,24 +1905,27 @@ async function mpImport(file) {
     const buf = await file.arrayBuffer(); let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('big5').decode(buf); }
     const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()).map(l => l.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
-    const at = n => rows[0].indexOf(n), iN = at('姓名'), iC = at('員工代碼'), iS = at('開始日期'), iE = at('結束日期');
+    const at = n => rows[0].indexOf(n), iN = at('姓名'), iC = at('員工代碼'), iS = at('開始日期'), iE = at('結束日期'), iM = at('M+'), iL = at('級別');
     if ([iN, iC, iS, iE].some(i => i < 0)) throw new Error('課表需要「姓名、員工代碼、開始日期、結束日期」四欄');
     const day = v => { const m = String(v).match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
-    const list = rows.slice(1).map(r => ({ name: r[iN], code: r[iC], start: day(r[iS]), end: day(r[iE]) })), wrong = list.filter(x => !x.name || !x.code || !x.start || !x.end || x.start > x.end);
-    if (wrong.length) throw new Error(`有 ${wrong.length} 列資料不完整：${wrong.slice(0, 5).map(x => x.name || x.code || '空白').join('、')}`);
+    const list = rows.slice(1).map(r => ({ name: r[iN], code: r[iC], start: day(r[iS]), end: day(r[iE]), raw: `${r[iS] || ''}${r[iE] || ''}`, mplus: (r[iM] || '').trim(), level: ((r[iL] || '').match(/醫[五六]/) || [''])[0] }));
+    // 日期可以兩格都空白（只補 M+），但不能只填一格或填錯
+    const wrong = list.filter(x => !x.name || !x.code || (x.raw || !x.mplus ? !x.start || !x.end || x.start > x.end : false) || (x.mplus && !/^\d{6}$/.test(x.mplus)));
+    if (wrong.length) throw new Error(`有 ${wrong.length} 列資料不完整或格式不對：${wrong.slice(0, 5).map(x => x.name || x.code || '空白').join('、')}`);
     const clash = list.filter(x => store.persons.some(p => p.code === x.code && p.name.trim() !== x.name));
     if (clash.length) throw new Error(`代碼與姓名對不起來，請先確認：${clash.map(x => x.name + ' ' + x.code).join('、')}`);
-    const jobs = list.flatMap(x => { const ps = store.persons.filter(p => p.code === x.code); return ps.length ? ps.filter(p => p.start !== x.start || p.end !== x.end).map(p => ({ x, p })) : [{ x }]; });
+    const diff = (x, p) => Object.fromEntries(['start', 'end', 'mplus', 'level'].filter(k => x[k] && x[k] !== p[k]).map(k => [k, x[k]]));
+    const jobs = list.flatMap(x => { const ps = store.persons.filter(p => p.code === x.code); return ps.length ? ps.filter(p => Object.keys(diff(x, p)).length).map(p => ({ x, p })) : [{ x }]; });
     if (!jobs.length) { showAlert(alertEl, 'success', '課表已是最新，沒有需要更新的人。'); return; }
     const fresh = jobs.filter(j => !j.p);
-    if (!confirm(`課表共 ${list.length} 人，將在 Notion 人員名單更新 ${jobs.length - fresh.length} 筆的輪訓日期${fresh.length ? `，並新增 ${fresh.length} 人：${fresh.map(j => j.x.name).join('、')}` : ''}。確定嗎？`)) return;
+    if (!confirm(`課表共 ${list.length} 人，將在 Notion 人員名單更新 ${jobs.length - fresh.length} 筆的輪訓日期與 M+ 號碼${fresh.length ? `，並新增 ${fresh.length} 人：${fresh.map(j => j.x.name).join('、')}` : ''}。確定嗎？`)) return;
     await notionFetch('POST', '/admin/roster-columns', {});
     let ok = 0; const bad = [];
     for (const { x, p } of jobs) {
       alertEl.innerHTML = `<div class="alert alert-info">匯入中 ${ok + bad.length + 1} / ${jobs.length}，請不要關閉網頁</div>`;
       try {
-        if (p) { await notionFetch('PATCH', `/db/persons/rows/${p.notionId}`, { start: x.start, end: x.end }); Object.assign(p, { start: x.start, end: x.end }); }
-        else { const o = { name: x.name, code: x.code, dept: '醫教部', jobtitle: 'Clerk', start: x.start, end: x.end }, r = await notionFetch('POST', '/db/persons/rows', o); store.persons.push({ ...o, title: o.jobtitle, notionId: r.id }); }
+        if (p) { const d = diff(x, p); await notionFetch('PATCH', `/db/persons/rows/${p.notionId}`, d); Object.assign(p, d); }
+        else { const o = { name: x.name, code: x.code, dept: '醫教部', jobtitle: 'Clerk', start: x.start, end: x.end, mplus: x.mplus, level: x.level }, r = await notionFetch('POST', '/db/persons/rows', o); store.persons.push({ ...o, title: o.jobtitle, notionId: r.id }); }
         ok++;
       } catch (e) { console.error(e); bad.push(x.name); }
     }
@@ -1946,10 +1958,13 @@ function maInit() {
     (old ? `<div class="alert alert-info">這個月已經有公告「${escHtml(old.title)}」，會更新這一則，不會多一則。${cur.attachment ? '沒有選新檔案時，原本的附件會保留。' : ''}</div>` : '');
   document.getElementById('ma-go').textContent = old ? '更新公告' : '發布公告';
   if (maShown !== month) {                              // 換月份才重填，避免蓋掉正在改的文字
-    maShown = month; document.getElementById('ma-alert').innerHTML = ''; document.getElementById('ma-file').value = '';
+    maShown = month; sh = null; document.getElementById('ma-alert').innerHTML = ''; document.getElementById('ma-file').value = '';
     document.getElementById('ma-text').value = txt && txt !== old.title.trim() ? txt : maText(month);
+    document.getElementById('sh-on').checked = !cur.attachment || !!cur.sheet;   // 已有自己上傳的檔案就先不取代
+    shToggle();
   } else if (!document.getElementById('ma-text').value.trim()) document.getElementById('ma-text').value = maText(month);
 }
+function shToggle() { const on = document.getElementById('sh-on').checked; document.getElementById('sh-box').style.display = on ? '' : 'none'; const m = document.getElementById('ma-month').value; if (on && m && (!sh || sh.month !== m)) shInit(m); }
 function maFill() { document.getElementById('ma-text').value = maText(document.getElementById('ma-month').value); }
 async function uploadPlain(file) {
   const fd = new FormData(); fd.append('file', file);
@@ -1966,11 +1981,19 @@ async function maPublish() {
   const old = maFind(month), title = old ? old.title : maTitle(month), p = old ? maParse(old) : {};
   btn.disabled = true;
   try {
-    let extra = { image: p.image || '', attachment: p.attachment || '', attachmentName: p.attachmentName || '' };
+    let extra = { image: p.image || '', attachment: p.attachment || '', attachmentName: p.attachmentName || '', ...(p.sheet ? { sheet: p.sheet } : {}) };
+    if (!file && document.getElementById('sh-on').checked) {
+      btn.textContent = '產生總表中…';
+      await shStoreMplus();
+      const cv = shDraw(), png = await shBlob(cv, 'image/png'), pdf = await shPdf(cv);
+      const a = await uploadPlain(new File([png], title + '.png', { type: 'image/png' })), b = await uploadPlain(new File([pdf], title + '.pdf', { type: 'application/pdf' }));
+      const { month: _m, mplus: _p, ...sheet } = sh;
+      extra = { image: a.url, attachment: b.url, attachmentName: title, sheet };
+    }
     if (file) {
       btn.textContent = '上傳檔案中…';
       const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.pdf'])[0].toLowerCase(), up = await uploadPlain(new File([file], title + ext, { type: file.type || 'application/pdf' }));
-      extra = { image: /^image\//.test(file.type) ? up.url : '', attachment: up.url, attachmentName: title };
+      extra = { image: /^image\//.test(file.type) ? up.url : '', attachment: up.url, attachmentName: title, ...(p.sheet ? { sheet: p.sheet } : {}) };
     }
     const obj = { title, content: JSON.stringify({ text, ...extra }), level: old ? old.level : '重要', author: old && old.author || '秘書', date: old && old.date ? old.date.replace(/\//g, '-') : todayTW(), pinned: !!(old && old.pinned) };
     if (old) await updateAnnouncement(old.notionId, obj); else await createAnnouncement({ id: Date.now(), ...obj });
@@ -1978,6 +2001,175 @@ async function maPublish() {
     al.innerHTML = `<div class="alert alert-success">✓ ${old ? '已更新' : '已發布'}「${escHtml(title)}」。</div>`;
   } catch (e) { console.error(e); al.innerHTML = `<div class="alert alert-error">沒有完成：${escHtml(e.message)}。內容還在，請再按一次。</div>`; }
   finally { btn.disabled = false; btn.textContent = maFind(month) ? '更新公告' : '發布公告'; }
+}
+
+/* ── 活動總表：由會議場次、輪訓名單與固定資料畫成一頁 A4 ───────────── */
+const SH_DAYS = ['週一', '週二', '週三', '週四', '週五', '週六'], SH_TIMES = ['上午', '下午', '夜間'];
+const SH_DEFAULT = {
+  opd: [['217 彭正明\n(大甲李) 謝慶隆', '', '217 謝慶隆\n(南投) 彭正明', '217 謝慶隆', '(尊榮) 彭正明', '(光田) 彭正明\n(苑裡李) 吳坤達'],
+    ['217 彭正明', '', '217 彭正明\n(員生-單週) 謝慶隆', '216 吳坤達', '217 謝慶隆', ''],
+    ['216 謝慶隆', '', '217 彭正明\n(苑裡李) 吳坤達', '', '217 吳坤達', '']],
+  fixed: '每週一、二 08:00 | 行政大樓 10F 會議室 | 晨會：New Pt／Post-OP 病例報告\n隔週一 14:00 | 行政大樓 6F 4605 會議室 | 甲狀腺癌多專科團隊會議\n隔週二 07:30 | 核醫大樓 8 樓會議室 | 肝癌多專科團隊會議\n每週三 07:30 | 行政大樓 7F 4705 會議室（大外科） | 單週 Grand Round／雙週 Mortality & Morbidity\n每週五 07:30 | 行政大樓 7F 4705 會議室 | 單週 消化系腫瘤疾病聯合討論會／雙週 胰胃癌多專科團隊討論會',
+  foreign: '', hide: null
+};
+const SH_HOLIDAY = { '01-01': '元旦', '02-28': '和平紀念日', '04-04': '兒童節', '05-01': '勞動節', '09-28': '教師節', '10-10': '國慶日', '10-25': '光復節', '12-25': '行憲紀念日' };
+const SH_TITLES = ['主任', '主治醫師', '專科護理師', '外科護理師', '個案管理師', '教育訓練師', '秘書'];
+const SH_KIND = { morning: ['晨會', '#ffc93c'], noon: ['午會', '#ff9a7d'], journal: ['期刊', '#5fd6c6'], other: ['活動', '#cbbcff'] };
+let sh = null;
+
+function shInit(month) {                                 // 固定資料沿用最近一次發布的總表
+  const done = store.announcements.map(a => ({ m: a.title.trim().slice(0, 6), s: maParse(a).sheet })).filter(x => x.s && x.m <= month.replace('-', '')).sort((a, b) => b.m.localeCompare(a.m));
+  const last = done[0], same = last && last.m === month.replace('-', '') ? last.s : null, base = { ...SH_DEFAULT, ...(last ? last.s : {}) };
+  const holi = Object.entries(SH_HOLIDAY).filter(([d]) => d.slice(0, 2) === month.slice(5)).map(([d, n]) => `${+d.slice(0, 2)}/${+d.slice(3)} ${n}`).join('\n');
+  const acts = monthMeetings(month).filter(m => mpKind(m) === 'noon').map(m => `${md(m.date)} ${m.start}${m.end ? '-' + m.end : ''} `).join('\n');
+  sh = { month, opd: base.opd.map(r => [...r]), fixed: base.fixed, foreign: base.foreign, hide: base.hide, holi: same ? same.holi : holi, acts: same ? same.acts : acts, mplus: {} };
+  if (!sh.hide) {                                        // 第一次：近三個月都不在出席名單的固定人員先不列
+    const seen = new Set(store.meetings.filter(m => m.attendees).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30).flatMap(m => parseAttendees(m.attendees).codes));
+    sh.hide = shStaff(month).filter(p => !seen.has(p.code)).map(p => p.code);
+  }
+  const ta = (k, label, rows, hint) => `<div class="form-group"><label for="sh-${k}">${label}</label><textarea id="sh-${k}" rows="${rows}" oninput="sh.${k}=this.value;shDraw()">${escHtml(sh[k])}</textarea><div class="text-sm text-muted">${hint}</div></div>`;
+  document.getElementById('sh-form').innerHTML =
+    ta('acts', '午會主題與特別活動', 3, '一行一項：日期 時間 主題。例：1/13 12:30-13:30 主題（講者）') + `<div id="sh-miss"></div>` +
+    `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">放假日與外籍代訓</summary>${ta('holi', '放假日', 2, '一行一天：日期 名稱。農曆節日與補假請自行加上。')}${ta('foreign', '外籍代訓', 2, '一行一位：期間 | 姓名。過期的請刪除。')}</details>` +
+    `<details class="form-group"><summary style="cursor:pointer;font-weight:600;">門診表、固定會議、聯絡人（沿用上個月，有異動才需要改）</summary>
+      <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">門診表（一行一診，院外用括號開頭）</div>
+      <div style="overflow-x:auto;"><table style="min-width:860px;width:100%;border-collapse:collapse;"><tr><th></th>${SH_DAYS.map(d => `<th style="padding:4px;">${d}</th>`).join('')}</tr>${SH_TIMES.map((t, i) => `<tr><th style="white-space:nowrap;padding:4px;">${t}</th>${sh.opd[i].map((v, j) => `<td style="padding:3px;"><textarea rows="2" aria-label="${SH_DAYS[j]}${t}門診" style="min-height:0;padding:6px;" oninput="sh.opd[${i}][${j}]=this.value;shDraw()">${escHtml(v)}</textarea></td>`).join('')}</tr>`).join('')}</table></div>
+      ${ta('fixed', '固定會議', 6, '一行一項：時間 | 地點 | 會議名稱')}
+      <div class="text-sm" style="margin:12px 0 4px;font-weight:600;">列在聯絡人的人員</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 12px;">${shStaff(month).map(p => `<label class="cb-label"><input type="checkbox" value="${escHtml(p.code)}" ${sh.hide.includes(p.code) ? '' : 'checked'} onchange="shHide(this)"><span>${escHtml(p.name.trim())} <span class="text-sm text-muted">${escHtml(p.title)}</span></span></label>`).join('')}</div></details>`;
+  const miss = shPeople().filter(p => !p.mplus);
+  document.getElementById('sh-miss').innerHTML = miss.length ? `<div class="alert alert-warn">有 ${miss.length} 位沒有 M+ 號碼。學生請重新匯入課表；其他人在這裡填一次就會存起來，以後自動帶入。</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px;">${miss.map(p => `<label class="text-sm">${escHtml(p.name.trim())}（${escHtml(p.title)}）<input type="text" inputmode="numeric" maxlength="6" data-code="${escHtml(p.code)}" oninput="sh.mplus[this.dataset.code]=this.value.trim();shDraw()"></label>`).join('')}</div>` : '';
+  shDraw();
+}
+function shHide(box) { sh.hide = sh.hide.filter(c => c !== box.value); if (!box.checked) sh.hide.push(box.value); shDraw(); }
+const shInMonth = (p, m) => (!p.start || p.start.slice(0, 7) <= m) && (!p.end || m <= p.end.slice(0, 7));
+const shStaff = m => mpUniq(store.persons).filter(p => SH_TITLES.includes(p.title.trim()) && shInMonth(p, m)).sort((a, b) => SH_TITLES.indexOf(a.title.trim()) - SH_TITLES.indexOf(b.title.trim()) || a.code.localeCompare(b.code));
+function shTrainees() {
+  const codes = new Set(monthMeetings(sh.month).flatMap(m => parseAttendees(m.attendees).codes)), all = mpUniq(store.persons).filter(mpRotates);
+  const here = all.filter(p => p.start || p.end ? shInMonth(p, sh.month) : codes.has(p.code)), clerk = here.filter(p => /clerk/i.test(p.title)), g = new Map();
+  clerk.sort((a, b) => (a.start || '').localeCompare(b.start || '') || a.code.localeCompare(b.code)).forEach(p => { const k = p.start && p.end ? `${md(p.start)} – ${md(p.end)}` : '期程未填'; g.set(k, [...(g.get(k) || []), p]); });
+  return { groups: [...g], pgy: here.filter(p => /pgy/i.test(p.title)), r: here.filter(p => p.title.trim() === 'R'), starts: [...new Set(clerk.map(p => p.start).filter(d => d && d.slice(0, 7) === sh.month))] };
+}
+const shContacts = () => shStaff(sh.month).filter(p => !sh.hide.includes(p.code));
+const shPeople = () => { const t = shTrainees(); return [...t.groups.flatMap(x => x[1]), ...t.pgy, ...t.r, ...shContacts()]; };
+function shLines(text) {                                 // 「1/13 12:30-13:30 主題」
+  return String(text || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(\d{1,2})\/(\d{1,2})\s*(?:[（(][^）)]*[）)])?\s*(\d{1,2}:\d{2}(?:\s*[-–~]\s*\d{1,2}:\d{2})?)?\s*(.*)$/);
+    return m ? { date: `${sh.month.slice(0, 4)}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`, time: (m[3] || '').replace(/\s*[-~]\s*/, '–'), text: m[4] } : { date: '', time: '', text: l };
+  });
+}
+function shDraw() {
+  const cv = document.getElementById('sh-canvas'), W = 1240, H = 1754, S = 1.8;
+  const c = document.createElement('canvas').getContext('2d'), h = shPaint(c, W), k = Math.min(1, H / h);
+  cv.width = W * S; cv.height = H * S;
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#0c1f66'; x.fillRect(0, 0, cv.width, 112 * S * k);
+  x.setTransform(S * k, 0, 0, S * k, (W - W * k) / 2 * S, 0); shPaint(x, W);
+  document.getElementById('sh-tight').innerHTML = k < .88 ? '<div class="alert alert-warn">內容較多，字會縮小。建議精簡主題或刪除過期項目。</div>' : '';
+  return cv;
+}
+function shPaint(c, W) {
+  const L = 44, R = W - 44, FW = R - L, INK = '#0c1840', SUB = '#43507a', LINE = '#c3cee9', month = sh.month, [Y, M] = month.split('-').map(Number);
+  const T = (s, x, y, size, o = {}) => { let z = size; const f = () => c.font = `${o.b ? 700 : 400} ${z}px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif`; f(); while (o.w && c.measureText(s).width > o.w && z > 13) { z -= .5; f(); } c.fillStyle = o.c || INK; c.textAlign = o.a || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); return c.measureText(s).width; };
+  const box = (x, y, w, h, fill, r = 0, stroke) => { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.stroke(); } };
+  const rule = (x1, y1, x2, y2, col = LINE) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.strokeStyle = col; c.lineWidth = 1.5; c.stroke(); };
+  const wrap = (s, w, size, b) => { c.font = `${b ? 700 : 400} ${size}px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif`; const out = []; let cur = ''; for (const t of String(s).match(/[A-Za-z0-9.,'’&:_\-]+|\s|[^]/gu) || []) { if (cur && c.measureText(cur + t).width > w) { out.push(cur.trim()); cur = t; } else cur += t; } if (cur.trim()) out.push(cur.trim()); return out; };
+  const head = (s, x, y, note) => { box(x, y, 8, 30, '#0a3fd6', 4); const w = T(s, x + 20, y + 16, 28, { b: 1 }); if (note) T(note, x + 34 + w, y + 17, 20, { c: SUB }); };
+  const acts = shLines(sh.acts), holi = new Map(shLines(sh.holi).filter(a => a.date).map(a => [a.date, a.text])), tr = shTrainees(), mp6 = p => sh.mplus[p.code] || p.mplus || '';
+
+  // 標題
+  box(0, 0, W, 112, '#0c1f66');
+  T(`${M} 月`, L, 57, 62, { b: 1, c: '#ffc93c' }); c.font = '700 62px "Microsoft JhengHei"'; const tx = L + c.measureText(`${M} 月`).width + 28;
+  T('一般外科活動總表', tx, 44, 38, { b: 1, c: '#fff' }); T('Department of General Surgery', tx, 84, 20, { c: '#cdd8fb' }); T(`${Y}`, R, 57, 46, { b: 1, c: '#fff', a: 'right' });
+  let y = 132;
+
+  // 月曆
+  head('本月會議', L, y);
+  let lx = R; [['活動', '#cbbcff'], ['期刊討論會', '#5fd6c6'], ['午會', '#ff9a7d'], ['晨會', '#ffc93c']].forEach(([n, col]) => { c.font = '400 20px "Microsoft JhengHei"'; const w = c.measureText(n).width; T(n, lx - w, y + 17, 20); box(lx - w - 28, y + 7, 20, 20, col, 5); lx -= w + 50; });
+  y += 42;
+  const cw = [180, 180, 180, 180, 180, 126, 126], cx = i => L + cw.slice(0, i).reduce((a, b) => a + b, 0), first = (new Date(Date.UTC(Y, M - 1, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(Y, M, 0)).getUTCDate(), weeks = Math.ceil((first + days) / 7);
+  '一二三四五六日'.split('').forEach((d, i) => { box(cx(i), y, cw[i], 34, i > 4 ? '#dfe5f5' : '#e3ebff'); T('週' + d, cx(i) + cw[i] / 2, y + 18, 21, { b: 1, a: 'center' }); }); y += 34;
+  const ms = monthMeetings(month), top = y;
+  for (let w = 0; w < weeks; w++) {
+    const cells = [...Array(7)].map((_, i) => {
+      const d = w * 7 + i - first + 1; if (d < 1 || d > days) return null;
+      const date = `${month}-${String(d).padStart(2, '0')}`, items = ms.filter(m => m.date === date).map(m => [m.start, ...SH_KIND[mpKind(m)]]);
+      const noon = ms.some(m => m.date === date && mpKind(m) === 'noon');
+      acts.filter(a => a.date === date && !noon).forEach(a => items.push([a.time.split('–')[0], ...SH_KIND.other]));
+      return { d, date, items };
+    }), hh = Math.max(80, 46 + 36 * Math.max(0, ...cells.map(z => z ? z.items.length : 0)));
+    cells.forEach((z, i) => {
+      if (!z) { box(cx(i), y, cw[i], hh, '#f5f7fc'); return; }
+      const off = holi.has(z.date); if (off || i > 4) box(cx(i), y, cw[i], hh, off ? '#ffe9e5' : '#f5f7fc');
+      const nw = T(String(z.d), cx(i) + 10, y + 23, 26, { b: 1, c: off ? '#c22a17' : i > 4 ? SUB : INK });
+      if (off) T(holi.get(z.date), cx(i) + 18 + nw, y + 24, 19, { b: 1, c: '#c22a17', w: cw[i] - nw - 26 });
+      else if (tr.starts.includes(z.date)) T('學生換梯', cx(i) + cw[i] - 10, y + 24, 19, { b: 1, c: '#0a3fd6', a: 'right' });
+      z.items.forEach(([t, n, col], j) => { box(cx(i) + 7, y + 42 + j * 36, cw[i] - 14, 31, col, 7); T(`${t} ${n}`.trim(), cx(i) + cw[i] / 2, y + 58 + j * 36, 22, { b: 1, a: 'center', w: cw[i] - 22 }); });
+    });
+    y += hh; rule(L, y, R, y);
+  }
+  for (let i = 0; i <= 7; i++) rule(L + cw.slice(0, i).reduce((a, b) => a + b, 0), top - 34, L + cw.slice(0, i).reduce((a, b) => a + b, 0), y); rule(L, top - 34, R, top - 34);
+  y += 22;
+
+  // 左：固定會議　右：主題與活動
+  const lw = 690, rx = L + lw + 32, rw = R - rx, y0 = y; let yl = y, yr = y;
+  head('固定會議', L, yl); yl += 42;
+  sh.fixed.split('\n').filter(l => l.trim()).forEach(l => { const [t = '', p = '', n = ''] = l.split('|').map(v => v.trim()), ln = wrap(n || p, lw - 200, 22, 1), tm = t.match(/^(.*?)\s*(\d{1,2}:\d{2}.*)$/); T(tm ? tm[1] : t, L, yl + 14, 21, { b: 1, c: '#0a3fd6', w: 112 }); if (tm) T(tm[2], L + 184, yl + 14, 21, { b: 1, c: '#0a3fd6', a: 'right' }); ln.forEach((s, i) => T(s, L + 200, yl + 14 + i * 27, 22, { b: 1 })); yl += ln.length * 27; if (n) { T(p, L + 200, yl + 12, 19, { c: SUB, w: lw - 200 }); yl += 26; } yl += 7; });
+  head('午會主題與特別活動', rx, yr); yr += 42;
+  if (!acts.length) { T('本月無', rx, yr + 14, 22, { c: SUB }); yr += 34; }
+  acts.forEach(a => { if (a.date) { T(`${mdw(a.date)} ${a.time}`, rx, yr + 14, 21, { b: 1, c: '#0a3fd6', w: rw }); yr += 28; } wrap(a.text || (ms.some(m => m.date === a.date && mpKind(m) === 'noon') ? '午會' : '活動'), rw, 22, 1).forEach(s => { T(s, rx, yr + 14, 22, { b: 1 }); yr += 28; }); yr += 9; });
+  const fo = sh.foreign.split('\n').map(l => l.trim()).filter(Boolean);
+  if (fo.length) { yr += 8; head('外籍代訓', rx, yr); yr += 42; fo.forEach(l => { const [d, n] = l.includes('|') ? l.split('|').map(v => v.trim()) : ['', l]; wrap(n, rw, 22, 1).forEach(s => { T(s, rx, yr + 14, 22, { b: 1 }); yr += 27; }); if (d) { T(d, rx, yr + 12, 19, { c: SUB, w: rw }); yr += 26; } yr += 6; }); }
+  y = Math.max(yl, yr) + 14; rule(rx - 16, y0, rx - 16, y - 18);
+
+  // 門診：每位醫師固定顏色，院內填色、院外只有外框
+  head('門診', L, y); const doc = [], dc = ['#cfe0ff', '#c5f0e9', '#ffd8cb', '#e2d8ff', '#ffe9ad'], de = ['#3f6fe0', '#189c89', '#e0603a', '#7d62f0', '#c99300'];
+  const who = s => s.replace(/^[（(][^）)]*[）)]\s*|^\d+\s*/, '').trim(); sh.opd.flat().join('\n').split('\n').map(s => s.trim()).filter(Boolean).forEach(s => { if (!doc.includes(who(s))) doc.push(who(s)); });
+  T('色塊＝本院診間　外框＝院外門診', R, y + 17, 20, { c: SUB, a: 'right' }); y += 42;
+  const ow = (FW - 72) / 6; box(L, y, FW, 34, '#e3ebff'); SH_DAYS.forEach((d, i) => T(d, L + 72 + ow * i + ow / 2, y + 18, 21, { b: 1, a: 'center' })); const ot = y; y += 34;
+  sh.opd.forEach((row, i) => { const rows = row.map(v => v.split('\n').map(s => s.trim()).filter(Boolean)), hh = 12 + 38 * Math.max(1, ...rows.map(v => v.length)); T(SH_TIMES[i], L + 36, y + hh / 2, 22, { b: 1, a: 'center' });
+    rows.forEach((v, j) => v.forEach((s, n) => { const q = doc.indexOf(who(s)) % 5, out = /^[（(]/.test(s), bx = L + 72 + ow * j + 5, by = y + (hh - v.length * 38) / 2 + n * 38 + 3; box(bx, by, ow - 10, 32, out ? '#fff' : dc[q], 7, de[q]); T(s, bx + (ow - 10) / 2, by + 17, 22, { b: !out, a: 'center', w: ow - 20 }); })); y += hh; rule(L, y, R, y); });
+  for (let i = 0; i <= 6; i++) rule(L + 72 + ow * i, ot, L + 72 + ow * i, y); rule(L, ot, L, y); y += 22;
+
+  // 輪訓人員
+  head('輪訓人員', L, y, '姓名下方為 M+ 號碼'); y += 42;
+  const lv = tr.groups.some(([, g]) => g.some(p => p.level)), six = p => /六/.test(p.level || ''), n5 = Math.max(1, ...tr.groups.map(([, g]) => g.filter(p => !six(p)).length)), n6 = Math.max(0, ...tr.groups.map(([, g]) => g.filter(six).length)), pw = 176, nw = (FW - pw) / (n5 + n6);
+  const name = (p, x, yy, w) => { const m = mp6(p); T(p.name.trim(), x + w / 2, yy + (m ? 18 : 28), 24, { b: 1, a: 'center', w: w - 10 }); if (m) T(m, x + w / 2, yy + 43, 20, { a: 'center', c: SUB }); };
+  if (tr.groups.length) {
+    box(L, y, FW, 34, '#e2d8ff'); T('期程', L + pw / 2, y + 18, 21, { b: 1, a: 'center' }); T(lv ? '醫五 Clerk' : 'Clerk', L + pw + nw * n5 / 2, y + 18, 21, { b: 1, a: 'center' }); if (n6) T('醫六 Clerk', L + pw + nw * n5 + nw * n6 / 2, y + 18, 21, { b: 1, a: 'center' }); y += 34;
+    const y1 = y - 34; tr.groups.forEach(([d, g]) => { T(d, L + pw / 2, y + 29, 23, { b: 1, a: 'center', c: '#0a3fd6', w: pw - 12 }); g.filter(p => !six(p)).forEach((p, i) => name(p, L + pw + nw * i, y, nw)); g.filter(six).forEach((p, i) => name(p, L + pw + nw * (n5 + i), y, nw)); y += 58; rule(L, y, R, y); });
+    [L, L + pw, n6 ? L + pw + nw * n5 : R, R].forEach(x => rule(x, y1, x, y));
+  }
+  const res = [['PGY', tr.pgy], ['R', tr.r]].filter(x => x[1].length), tot = res.reduce((a, x) => a + x[1].length, 0);
+  if (tot) { y += 10; const rw2 = Math.min(176, (FW - res.length * 84) / tot); let x = L; res.forEach(([n, g]) => { box(x, y, 74, 58, '#5b45b8', 8); T(n, x + 37, y + 30, 23, { b: 1, a: 'center', c: '#fff' }); x += 78; g.forEach(p => { name(p, x, y, rw2); x += rw2; }); x += 6; }); T('整個月', Math.min(x + 14, R - 80), y + 30, 20, { c: SUB }); y += 58; }
+  y += 22;
+
+  // 聯絡人
+  head('聯絡人', L, y, '姓名後為 M+ 號碼'); y += 42; let x = L; const lh = 34;
+  SH_TITLES.forEach(t => { const g = shContacts().filter(p => p.title.trim() === t); if (!g.length) return;
+    c.font = '700 21px "Microsoft JhengHei"'; const tw = c.measureText(t).width + 22; let started = false;
+    g.forEach(p => { const s = p.name.trim(), m = mp6(p); c.font = '700 22px "Microsoft JhengHei"'; const a = c.measureText(s).width; c.font = '400 20px "Microsoft JhengHei"'; const w = a + (m ? 7 + c.measureText(m).width : 0) + 20, need = w + (started ? 0 : tw + 10); if (x > L && x + need > R) { x = L; y += lh + 6; } if (!started) { box(x, y, tw, 30, '#dfe7fb', 7); T(t, x + tw / 2, y + 16, 21, { b: 1, a: 'center' }); x += tw + 10; started = true; } T(s, x, y + 16, 22, { b: 1 }); if (m) T(m, x + a + 7, y + 17, 20, { c: SUB }); x += w; }); x += 12; });
+  return y + lh + 26;
+}
+const shBlob = (cv, type, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('總表圖片產生失敗')), type, q));
+async function shPdf(cv) {                               // 把整頁圖放進一頁 A4 PDF
+  const img = new Uint8Array(await (await shBlob(cv, 'image/jpeg', .94)).arrayBuffer()), enc = new TextEncoder(), parts = [], pos = []; let n = 0;
+  const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); n += b.length; }, obj = (i, d) => { pos[i] = n; put(`${i} 0 obj\n${d}`); }, draw = 'q 595.28 0 0 841.89 0 0 cm /I Do Q';
+  put('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R>>\nendobj\n'); obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
+  obj(3, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>\nendobj\n'); obj(4, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream\nendobj\n`);
+  obj(5, `<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>\nstream\n`); put(img); put('\nendstream\nendobj\n');
+  const at = n; put(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(i => String(pos[i]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${at}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function shSave(kind) {
+  const cv = shDraw(), a = document.createElement('a'); a.href = URL.createObjectURL(kind === 'pdf' ? await shPdf(cv) : await shBlob(cv, 'image/png'));
+  a.download = `${sh.month.replace('-', '')}_Schedule.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function shStoreMplus() {                          // 新填的 M+ 存回人員名單
+  const list = Object.entries(sh.mplus).filter(([, v]) => v), bad = list.filter(([, v]) => !/^\d{6}$/.test(v));
+  if (bad.length) throw new Error(`M+ 號碼要六位數字：${bad.map(([c]) => nameOf(c)).join('、')}`);
+  if (!list.length) return;
+  await notionFetch('POST', '/admin/roster-columns', {});
+  for (const [code, mplus] of list) for (const p of store.persons.filter(x => x.code === code)) { await notionFetch('PATCH', `/db/persons/rows/${p.notionId}`, { mplus }); p.mplus = mplus; }
+  sh.mplus = {};
 }
 
 /* ── 每月檢查：只看已經結束的場次 ─────────────────────────── */
