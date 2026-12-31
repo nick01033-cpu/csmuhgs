@@ -2151,7 +2151,7 @@ function shPaint(c, W) {
   head('輪訓人員', L, y, '姓名下方為 M+ 號碼'); y += 42;
   const lv = tr.groups.some(([, g]) => g.some(p => p.level)), six = p => /六/.test(p.level || ''), n5 = Math.max(1, ...tr.groups.map(([, g]) => g.filter(p => !six(p)).length)), n6 = Math.max(0, ...tr.groups.map(([, g]) => g.filter(six).length)), pw = 176, nw = (FW - pw) / (n5 + n6);
   const name = (p, x, yy, w, dept) => { const m = [mp6(p), dept].filter(Boolean).join(' '); T(p.name.trim(), x + w / 2, yy + (m ? 18 : 28), 24, { b: 1, a: 'center', w: w - 10 }); if (m) T(m, x + w / 2, yy + 43, 20, { a: 'center', c: SUB, w: w - 6 }); };
-  const from = p => { const d = (p.dept || '').trim(); return d && !/醫教部|一般外科|^外科/.test(d) ? d : ''; };   // 他科來輪訓的 PGY、住院醫師，註明原科別
+  const from = p => { const d = (p.dept || '').trim(); return p.title.trim() === 'R' && d && !/醫教部|一般外科|^外科/.test(d) ? d : ''; };   // 他科來輪訓的住院醫師註明原科別；PGY 不註
   if (tr.groups.length) {
     box(L, y, FW, 34, '#e2d8ff'); T('期程', L + pw / 2, y + 18, 21, { b: 1, a: 'center' }); T(lv ? '醫五 Clerk' : 'Clerk', L + pw + nw * n5 / 2, y + 18, 21, { b: 1, a: 'center' }); if (n6) T('醫六 Clerk', L + pw + nw * n5 + nw * n6 / 2, y + 18, 21, { b: 1, a: 'center' }); y += 34;
     const y1 = y - 34; tr.groups.forEach(([d, g]) => { T(d, L + pw / 2, y + 29, 23, { b: 1, a: 'center', c: '#0a3fd6', w: pw - 12 }); g.filter(p => !six(p)).forEach((p, i) => name(p, L + pw + nw * i, y, nw)); g.filter(six).forEach((p, i) => name(p, L + pw + nw * (n5 + i), y, nw)); y += 58; rule(L, y, R, y); });
