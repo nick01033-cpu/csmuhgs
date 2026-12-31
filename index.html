@@ -1638,8 +1638,10 @@ function goCheckin(id) {
   s.value = id; s.onchange();
 }
 
-// 過去月份的活動總表就算在 Notion 勾了置頂，也不再佔住最上面
-const annPinned = a => a.pinned && !(/^\d{6}.*活動總表/.test(a.title.trim()) && a.title.trim().slice(0, 6) < todayTW().slice(0, 7).replace('-', ''));
+// 活動總表：當月的自動置頂，其他月份不置頂（不看 Notion 的勾選）；其他公告照勾選
+const annSheet = a => (a.title.trim().match(/^(\d{6}).*活動總表/) || [])[1];
+const annNow = a => annSheet(a) === todayTW().slice(0, 7).replace('-', '');
+const annPinned = a => annSheet(a) ? annNow(a) : a.pinned;
 function renderAnnouncements() {
   renderToday();
   const el = document.getElementById('announcementList');
@@ -1648,6 +1650,7 @@ function renderAnnouncements() {
     return;
   }
   const sorted = [...store.announcements].sort((a,b) => {
+    if (annNow(a) !== annNow(b)) return annNow(a) ? -1 : 1;
     if (annPinned(a) !== annPinned(b)) return annPinned(a) ? -1 : 1;
     return new Date(b.date) - new Date(a.date);
   });
