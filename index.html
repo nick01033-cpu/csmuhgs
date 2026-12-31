@@ -2318,7 +2318,7 @@ async function msgSend() {
   if (ask && !/^\d{6}$/.test(mplus)) { showAlert(al, 'error', 'M+ 號碼要六位數字'); return; }
   btn.disabled = true; btn.textContent = '送出中…';
   try {
-    const r = await notionFetch('POST', '/db/messages/rows', other ? { name: v('msg-oname'), title: v('msg-otitle'), mplus, text } : { person: who, mplus, text });
+    const r = await notionFetch('POST', '/db/messages/rows', other ? { name: v('msg-oname'), job: v('msg-otitle'), mplus, text } : { person: who, mplus, text });
     msgSave([{ id: r.id, token: r.token, at: Date.now() }, ...msgSaved()]);
     msg.mine.unshift({ id: r.id, text, reply: '', status: '未回覆', time: r.time }); document.getElementById('msg-text').value = ''; msgRender();
     al.innerHTML = '<div class="alert alert-success">✓ 已送出，秘書會收到通知。之後用這台手機或電腦回到這一頁，就能看到回覆。</div>';
@@ -2337,7 +2337,7 @@ function msgRender() {
   const keep = document.activeElement && document.activeElement.id;
   adm.innerHTML = `<div class="card">${msg.fail ? `<div class="alert alert-error">留言讀取失敗：${escHtml(msg.fail)}</div>` : ''}${msg.all.map(m => {
     const d = msg.draft[m.id] || {}, id = escHtml(m.id);
-    return `<div class="msg"><div class="msg-top"><b>${escHtml(m.name)}</b><span class="text-sm text-muted">${[m.title, m.mplus && 'M+ ' + m.mplus, m.time].filter(Boolean).map(escHtml).join('　')}</span><span class="badge ${m.status === '未回覆' ? 'badge-miss' : 'badge-ok'}">${escHtml(m.status)}</span>${m.pub ? '<span class="badge badge-important">已公開</span>' : ''}</div><div class="msg-text">${escHtml(m.text)}</div>
+    return `<div class="msg"><div class="msg-top"><b>${escHtml(m.name)}</b><span class="text-sm text-muted">${[m.job, m.mplus && 'M+ ' + m.mplus, m.time].filter(Boolean).map(escHtml).join('　')}</span><span class="badge ${m.status === '未回覆' ? 'badge-miss' : 'badge-ok'}">${escHtml(m.status)}</span>${m.pub ? '<span class="badge badge-important">已公開</span>' : ''}</div><div class="msg-text">${escHtml(m.text)}</div>
       ${msg.open === m.id ? `<div class="form-group" style="margin-top:12px;"><label for="msg-r">回覆（只有留言的人看得到）</label><textarea id="msg-r" rows="4" maxlength="2000" oninput="msgDraft('${id}').reply=this.value">${escHtml(d.reply ?? m.reply)}</textarea></div>
         <label class="cb-label"><input type="checkbox" id="msg-p" ${d.pub ?? m.pub ? 'checked' : ''} onchange="msgDraft('${id}').pub=this.checked;document.getElementById('msg-qbox').style.display=this.checked?'':'none'"><span>同時公開到「常見問答」（所有人看得到，不顯示姓名）</span></label>
         <div class="form-group" id="msg-qbox" style="margin-top:10px;${d.pub ?? m.pub ? '' : 'display:none;'}"><label for="msg-q">公開的問題</label><textarea id="msg-q" rows="2" maxlength="1000" oninput="msgDraft('${id}').pubText=this.value">${escHtml(d.pubText ?? (m.pubText || m.text))}</textarea><div class="text-sm text-muted">請改掉能認出個人或病人的內容。上面的回覆也會一起公開。</div></div>
