@@ -2020,6 +2020,8 @@ const SH_DEFAULT = {
 const SH_HOLIDAY = { '01-01': '元旦', '02-28': '和平紀念日', '04-04': '兒童節', '05-01': '勞動節', '09-28': '教師節', '10-10': '國慶日', '10-25': '光復節', '12-25': '行憲紀念日' };
 const SH_TITLES = ['主任', '主治醫師', '專科護理師', '外科護理師', '個案管理師', '教育訓練師', '秘書'];
 const SH_KIND = { morning: ['晨會', '#ffc93c'], noon: ['午會', '#ff9a7d'], journal: ['期刊', '#5fd6c6'], other: ['活動', '#cbbcff'] };
+// 本網站網址的 QR Code（29×29，每列一個十六進位數）
+const SH_QR = '1fd8977f 10545541 174b855d 175efa5d 174e735d 10494341 1fd5557f 101c00 16ed7f4b 5005351 12c9dd16 19b5f251 136eb98c f9ef2c7 a784377 1a1c4612 1d6f453a 99125ae 15eef1b4 7bbfc34 964fdfc 10051f 1fd3535a 105fe319 174e0df7 17553239 175acea5 104ea78a 1fd6a5d2'.split(' ').map(h => parseInt(h, 16).toString(2).padStart(29, '0'));
 let sh = null;
 
 function shInit(month) {                                 // 固定資料沿用最近一次發布的總表
@@ -2075,7 +2077,7 @@ function shDraw() {
   const cv = document.getElementById('sh-canvas'), W = 1240, H = 1754, S = 1.8;
   const c = document.createElement('canvas').getContext('2d'), P = Math.max(W, W * shPaint(c, W) / H), k = Math.min(W / P, H / shPaint(c, P));   // 內容多時先加寬再縮小，左右邊界維持一致
   cv.width = W * S; cv.height = H * S;
-  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#0c1f66'; x.fillRect(0, 0, cv.width, 112 * S * k);
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#0c1f66'; x.fillRect(0, 0, cv.width, 172 * S * k);
   x.setTransform(S * k, 0, 0, S * k, (W - P * k) / 2 * S, 0); shPaint(x, P);
   document.getElementById('sh-tight').innerHTML = k < .88 ? '<div class="alert alert-warn">內容較多，字會縮小。建議精簡主題或刪除過期項目。</div>' : '';
   return cv;
@@ -2090,12 +2092,15 @@ function shPaint(c, W) {
   const acts = [...shNoon(month).map(m => ({ date: m.date, time: m.start + (m.end ? '–' + m.end : ''), text: (sh.topics[shKey(m)] || '').trim() || '午會', noon: true })), ...shLines(sh.acts)].sort((a, b) => (a.date || '9').localeCompare(b.date || '9')), holi = new Map(shLines(sh.holi).filter(a => a.date).map(a => [a.date, a.text])), tr = shTrainees(), mp6 = p => sh.mplus[p.code] || shNo(p);
 
   // 標題
-  box(0, 0, W, 112, '#0c1f66');
+  box(0, 0, W, 172, '#0c1f66');
   const logo = document.querySelector('.header-brand img'); let hx = L;
-  if (logo && logo.complete && logo.naturalWidth) { c.beginPath(); c.arc(L + 44, 56, 44, 0, 7); c.fillStyle = '#fff'; c.fill(); c.save(); c.clip(); c.imageSmoothingQuality = 'high'; c.drawImage(logo, L, 12, 88, 88); c.restore(); hx = L + 108; }
-  T('中山醫學大學附設醫院　一般外科', hx, 40, 38, { b: 1, c: '#fff' }); T('每月活動總表　Department of General Surgery', hx, 83, 22, { c: '#cdd8fb' });
-  const mw = T(`${M} 月`, R, 58, 60, { b: 1, c: '#ffc93c', a: 'right' }); T(`${Y}`, R - mw - 16, 66, 30, { b: 1, c: '#fff', a: 'right' });
-  let y = 132;
+  if (logo && logo.complete && logo.naturalWidth) { c.beginPath(); c.arc(L + 52, 86, 52, 0, 7); c.fillStyle = '#fff'; c.fill(); c.save(); c.clip(); c.imageSmoothingQuality = 'high'; c.drawImage(logo, L, 34, 104, 104); c.restore(); hx = L + 122; }
+  T('中山醫學大學附設醫院　一般外科', hx, 67, 37, { b: 1, c: '#fff' }); T('每月活動總表　Department of General Surgery', hx, 111, 22, { c: '#cdd8fb' });
+  const qs = 4, qw = qs * SH_QR.length, qb = qw + 8 * qs, qx = R - qb;   // 四周留 4 格白邊，掃描才穩
+  box(qx, 86 - qb / 2, qb, qb, '#fff', 6); c.fillStyle = '#000'; SH_QR.forEach((r, i) => [...r].forEach((v, j) => { if (v === '1') c.fillRect(qx + (j + 4) * qs, 86 - qb / 2 + (i + 4) * qs, qs + .3, qs + .3); }));
+  T('會議簽到', qx - 16, 72, 23, { b: 1, c: '#fff', a: 'right' }); const lw0 = T('與紀錄', qx - 16, 101, 23, { b: 1, c: '#fff', a: 'right' }) * 4 / 3 + 14;
+  const mr = qx - lw0 - 34, mw = T(`${M} 月`, mr, 88, 62, { b: 1, c: '#ffc93c', a: 'right' }); T(`${Y}`, mr - mw - 14, 97, 28, { b: 1, c: '#fff', a: 'right' });
+  let y = 190;
 
   // 月曆
   head('本月會議', L, y);
