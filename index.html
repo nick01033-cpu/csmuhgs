@@ -209,13 +209,17 @@
   nav button svg { width:36px; height:36px; padding:8px; border-radius:11px; background:var(--c); color:var(--text); stroke-width:2; }
   nav button.active { background:#fff; color:var(--text); }
   .nav-admin { border-color:#2f479f; }
-  [data-page="announcements"] { --c:#8fb0ff; } [data-page="calendar"] { --c:var(--yellow); } [data-page="checkin"] { --c:var(--coral); } [data-page="record"] { --c:var(--teal); } .nav-admin button { --c:var(--violet); }
+  [data-page="announcements"] { --c:#8fb0ff; } [data-page="calendar"] { --c:var(--yellow); } [data-page="checkin"] { --c:var(--coral); } [data-page="record"] { --c:var(--teal); } [data-page="messages"] { --c:#ff9fc6; } .nav-admin button { --c:var(--violet); }
   .card { border:0; box-shadow:none; }
   .btn { border-radius:99px; } .btn-icon { border-radius:99px; }
 
   .page-header { --c:var(--violet); background:var(--c); border-radius:var(--radius-lg); padding:22px 28px; justify-content:flex-start; gap:18px; position:relative; overflow:hidden; min-height:112px; }
   #page-announcements .page-header { display:none; }
-  #page-calendar .page-header { --c:var(--yellow); } #page-checkin .page-header { --c:var(--coral); } #page-record .page-header { --c:var(--teal); }
+  #page-calendar .page-header { --c:var(--yellow); } #page-checkin .page-header { --c:var(--coral); } #page-record .page-header { --c:var(--teal); } #page-messages .page-header { --c:#ff9fc6; }
+  .nav-main button { position:relative; } .nav-count { margin-left:auto; min-width:24px; padding:1px 7px; border-radius:99px; background:#c22a17; color:#fff; font-size:13px; font-weight:700; text-align:center; } .nav-count[hidden] { display:none; }
+  .msg { padding:16px 0; border-bottom:1px solid var(--border); } .msg:last-child { border:0; } .msg-top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; } .msg-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg-reply { margin-top:10px; padding:12px 14px; border-radius:14px; background:var(--accent-light); white-space:pre-wrap; overflow-wrap:anywhere; } .msg-act { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  @media (max-width:860px) { .nav-main .nav-count { position:absolute; top:2px; right:calc(50% - 28px); margin:0; min-width:20px; padding:0 5px; } }
   .page-header > svg { width:60px; height:60px; padding:14px; border-radius:18px; background:var(--text); color:#fff; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
   .page-header > .btn { margin-left:auto; background:var(--text); }
   .page-title { font-size:32px; } .page-desc { color:var(--text); }
@@ -316,6 +320,7 @@
     <button type="button" onclick="showPage('calendar')" data-page="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>行事曆</button>
     <button type="button" onclick="showPage('checkin')" data-page="checkin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16l1-4 8.5-8.5 3 3L10 15l-4 1z"/></svg>簽到</button>
     <button type="button" onclick="showPage('record')" data-page="record"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>會議紀錄</button>
+    <button type="button" onclick="showPage('messages')" data-page="messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0119 17h-7l-5 4v-4H5a1.5 1.5 0 01-1.5-1.5v-9A1.5 1.5 0 015 5zM8 9.5h8M8 13h5"/></svg>留言<span id="msg-count" class="nav-count" hidden></span></button>
   </div>
   <div class="nav-admin admin-only">
     <button type="button" onclick="showPage('chair-sign')" data-page="chair-sign"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>主持人簽核</button>
@@ -719,6 +724,24 @@
         <button class="btn btn-primary" onclick="submitRecord()">送出紀錄</button>
       </div>
     </div>
+  </div>
+
+  <!-- ===== 留言 ===== -->
+  <div class="page" id="page-messages">
+    <div class="page-header"><div><div class="page-title">留言</div><div class="page-desc">有問題可以在這裡問，秘書會收到通知</div></div></div>
+    <div id="msg-admin"></div>
+    <div class="card" id="msg-new">
+      <div class="card-title">我要留言</div>
+      <div class="form-group"><label class="required" for="msg-name">姓名</label><select id="msg-name" onchange="msgWho()"></select><div class="text-sm text-muted">請選自己的名字，秘書才知道要回覆誰。</div></div>
+      <div id="msg-other" style="display:none;"><div class="form-row"><div class="form-group"><label class="required" for="msg-oname">真實姓名</label><input type="text" id="msg-oname" maxlength="30"></div><div class="form-group"><label class="required" for="msg-otitle">單位與職稱</label><input type="text" id="msg-otitle" maxlength="40" placeholder="例：泌尿科 住院醫師"></div></div></div>
+      <div class="form-group" id="msg-mbox" style="display:none;"><label class="required" for="msg-mplus">M+ 號碼（6 位數字）</label><input type="text" id="msg-mplus" inputmode="numeric" maxlength="6"></div>
+      <div class="form-group"><label class="required" for="msg-text">問題或建議</label><textarea id="msg-text" rows="5" maxlength="1000"></textarea>
+        <div class="text-sm text-muted">留言只有秘書看得到。常見的問題可能會改寫後公開，不會顯示姓名。請不要寫病人姓名或病歷號。</div></div>
+      <div id="msg-alert" aria-live="polite"></div>
+      <div style="display:flex;justify-content:flex-end;"><button type="button" class="btn btn-primary" id="msg-send" onclick="msgSend()">送出留言</button></div>
+    </div>
+    <div id="msg-mine"></div>
+    <div id="msg-public"></div>
   </div>
 
   <!-- ===== 主持人簽核 ===== -->
@@ -1512,7 +1535,7 @@ async function verifyAdmin() {
 function logoutAdmin() {
   isAdmin = false;
   adminKey = '';
-  bsReset();
+  bsReset(); msg.all = []; msg.draft = {}; msgCount();
   reloadPrivate().catch(e => console.error(e));
   document.getElementById('adminBadge').classList.remove('show');
   document.getElementById('logoutBtn').classList.remove('show');
@@ -1526,6 +1549,7 @@ function openNotion() {
 }
 
 function refreshAdminViews() {
+  msgLoad();
   renderAdminAnnouncements();
   renderAdminMeetings();
   mpInit();
@@ -1552,6 +1576,7 @@ function showPage(id) {
   if (id === 'record') { populateRecordSelects(); populateLoadRecordSelect(); }
   if (id === 'chair-sign') populateChairRecordSelect();
   if (id === 'admin-check') ckRender();
+  if (id === 'messages') msgOpen();
   if (id === 'admin-announce') maInit();
   if (id === 'admin-records') { renderRecordsList(); renderCheckinRecords(); }
   shCheck();
@@ -2253,6 +2278,89 @@ async function shStoreMplus() {                          // 新填的 M+ 存回�
   await notionFetch('POST', '/admin/roster-columns', {});
   for (const [code, mplus] of list) for (const p of store.persons.filter(x => x.code === code)) { await notionFetch('PATCH', `/db/persons/rows/${p.notionId}`, { mplus }); p.mplus = mplus; }
   sh.mplus = {};
+}
+
+/* ── 留言：學生提問、管理員回覆、可另外公開成常見問答 ─────────────── */
+const MY_MSGS = 'csmuhgs_my_messages', msg = { all: [], mine: [], pub: [], draft: {}, open: '' };
+function msgSaved() { try { return JSON.parse(localStorage.getItem(MY_MSGS) || '[]').filter(x => Date.now() - x.at < 90 * 864e5); } catch (e) { return []; } }
+function msgSave(list) { try { localStorage.setItem(MY_MSGS, JSON.stringify(list)); } catch (e) {} }   // 只記查看碼，不記留言內容
+const msgErr = e => { const m = String(e.message), t = m.match(/"error":"([^"]+)"/); return t ? t[1] : '網路不穩，請稍後再試'; };
+function msgHash() { if (location.hash === '#messages') { history.replaceState(null, '', location.pathname + location.search); showPage('messages'); } }
+function msgCount() {
+  const n = isAdmin ? msg.all.filter(m => m.status === '未回覆').length : msg.mine.filter(m => m.reply && !m.seen).length, el = document.getElementById('msg-count');
+  el.hidden = !n; el.textContent = n; el.setAttribute('aria-label', isAdmin ? `${n} 則未回覆` : `${n} 則新回覆`);
+}
+async function msgOpen() {
+  const sel = document.getElementById('msg-name'), was = sel.value, t = todayTW(), all = mpUniq(store.persons).filter(p => p.name.trim() && p.notionId).sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'zh-TW')), here = p => (!p.start || p.start <= t) && (!p.end || t <= p.end);
+  const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(p => `<option value="${escHtml(p.notionId)}">${escHtml(p.name.trim())}（${escHtml([p.title.trim(), p.code].filter(Boolean).join(' '))}）</option>`).join('')}</optgroup>` : '';
+  sel.innerHTML = '<option value="">— 請選擇 —</option><option value="other">我不在名單上</option>' + group('目前在科內', all.filter(here)) + group('其他期間', all.filter(p => !here(p))); sel.value = was; if (sel.selectedIndex < 0) sel.value = ''; if (was !== sel.value) msgWho();
+  document.getElementById('msg-new').style.display = isAdmin ? 'none' : ''; msgRender();
+  if (isAdmin) { document.getElementById('msg-mine').innerHTML = ''; document.getElementById('msg-public').innerHTML = ''; await msgLoad(); return; }
+  await Promise.all([msgMine(true), notionFetch('GET', '/db/messages/rows').then(d => { if (!isAdmin) { msg.pub = d.results || []; msgRender(); } }).catch(e => console.error(e))]);
+}
+async function msgMine(seen) {                           // 讀這台裝置留過的留言；打開留言頁才算看過
+  const list = msgSaved(); if (!list.length) return;
+  const got = await Promise.all(list.map(x => notionFetch('GET', '/db/messages/rows/' + x.id, undefined, x.token).then(m => ({ ...m, seen: x.seen === m.reply })).catch(e => /錯誤 404/.test(e.message) ? 'gone' : null)));
+  if (got.includes('gone')) msgSave(list.filter((x, i) => got[i] !== 'gone'));
+  msg.mine = got.filter(m => m && m !== 'gone'); msgCount(); msgRender();
+  if (seen && !isAdmin) { msgSave(msgSaved().map(x => { const m = msg.mine.find(m => m.id === x.id); return m && m.reply ? { ...x, seen: m.reply } : x; })); document.getElementById('msg-count').hidden = true; }
+}
+async function msgLoad() {
+  try { const d = await notionFetch('GET', '/db/messages/rows'); if (!isAdmin) return; msg.all = (d.results || []).sort((a, b) => (b.status === '未回覆') - (a.status === '未回覆') || b.time.localeCompare(a.time)); msg.fail = ''; }
+  catch (e) { console.error(e); msg.fail = msgErr(e); }
+  msgCount(); msgRender();
+}
+function msgWho() { const o = document.getElementById('msg-name').value === 'other'; document.getElementById('msg-other').style.display = document.getElementById('msg-mbox').style.display = o ? '' : 'none'; document.getElementById('msg-mplus').value = ''; }
+async function msgSend() {
+  const v = k => document.getElementById(k).value.trim(), who = v('msg-name'), other = who === 'other', ask = document.getElementById('msg-mbox').style.display !== 'none', mplus = ask ? v('msg-mplus') : '', text = document.getElementById('msg-text').value.trim(), al = document.getElementById('msg-alert'), btn = document.getElementById('msg-send');
+  if (!who || !text) { showAlert(al, 'error', '請選擇姓名並填寫留言內容'); return; }
+  if (other && (!v('msg-oname') || !v('msg-otitle'))) { showAlert(al, 'error', '請填寫真實姓名和單位職稱'); return; }
+  if (ask && !/^\d{6}$/.test(mplus)) { showAlert(al, 'error', 'M+ 號碼要六位數字'); return; }
+  btn.disabled = true; btn.textContent = '送出中…';
+  try {
+    const r = await notionFetch('POST', '/db/messages/rows', other ? { name: v('msg-oname'), title: v('msg-otitle'), mplus, text } : { person: who, mplus, text });
+    msgSave([{ id: r.id, token: r.token, at: Date.now() }, ...msgSaved()]);
+    msg.mine.unshift({ id: r.id, text, reply: '', status: '未回覆', time: r.time }); document.getElementById('msg-text').value = ''; msgRender();
+    al.innerHTML = '<div class="alert alert-success">✓ 已送出，秘書會收到通知。之後用這台手機或電腦回到這一頁，就能看到回覆。</div>';
+  } catch (e) { console.error(e); if (/錯誤 422/.test(e.message)) document.getElementById('msg-mbox').style.display = ''; al.innerHTML = `<div class="alert alert-error">沒有送出：${escHtml(msgErr(e))}。內容還在，可以再按一次。</div>`; }
+  finally { btn.disabled = false; btn.textContent = '送出留言'; }
+}
+function msgForget(id) { msgSave(msgSaved().filter(x => x.id !== id)); msg.mine = msg.mine.filter(m => m.id !== id); msgCount(); msgRender(); }
+function msgRender() {
+  const mine = document.getElementById('msg-mine'), pub = document.getElementById('msg-public'), adm = document.getElementById('msg-admin');
+  if (!isAdmin) {
+    adm.innerHTML = '';
+    mine.innerHTML = msg.mine.length ? `<div class="section-divider">我的留言</div><div class="card">${msg.mine.map(m => `<div class="msg"><div class="msg-top"><span class="badge ${m.reply ? 'badge-ok' : 'badge-wait'}">${m.reply ? '已回覆' : m.status === '已處理' ? '已處理' : '等待回覆'}</span><span class="text-sm text-muted">${escHtml(m.time)}</span></div><div class="msg-text">${escHtml(m.text)}</div>${m.reply ? `<div class="msg-reply"><b>秘書回覆</b><br>${autoLink(m.reply)}</div>` : ''}<div class="msg-act"><button type="button" class="btn-icon" onclick="msgForget('${escHtml(m.id)}')">從這台裝置移除</button></div></div>`).join('')}<div class="text-sm text-muted">這些留言只在這台裝置看得到，保留 90 天。使用公用電腦時，看完請按「從這台裝置移除」；移除後就看不到回覆。</div></div>` : '';
+    pub.innerHTML = msg.pub.length ? `<div class="section-divider">常見問答</div><div class="card">${[...msg.pub].sort((a, b) => b.time.localeCompare(a.time)).map(m => `<details class="msg"><summary style="cursor:pointer;font-weight:600;overflow-wrap:anywhere;">${escHtml(m.q)}</summary><div class="msg-reply">${autoLink(m.reply)}</div></details>`).join('')}</div>` : '';
+    return;
+  }
+  const keep = document.activeElement && document.activeElement.id;
+  adm.innerHTML = `<div class="card">${msg.fail ? `<div class="alert alert-error">留言讀取失敗：${escHtml(msg.fail)}</div>` : ''}${msg.all.map(m => {
+    const d = msg.draft[m.id] || {}, id = escHtml(m.id);
+    return `<div class="msg"><div class="msg-top"><b>${escHtml(m.name)}</b><span class="text-sm text-muted">${[m.title, m.mplus && 'M+ ' + m.mplus, m.time].filter(Boolean).map(escHtml).join('　')}</span><span class="badge ${m.status === '未回覆' ? 'badge-miss' : 'badge-ok'}">${escHtml(m.status)}</span>${m.pub ? '<span class="badge badge-important">已公開</span>' : ''}</div><div class="msg-text">${escHtml(m.text)}</div>
+      ${msg.open === m.id ? `<div class="form-group" style="margin-top:12px;"><label for="msg-r">回覆（只有留言的人看得到）</label><textarea id="msg-r" rows="4" maxlength="2000" oninput="msgDraft('${id}').reply=this.value">${escHtml(d.reply ?? m.reply)}</textarea></div>
+        <label class="cb-label"><input type="checkbox" id="msg-p" ${d.pub ?? m.pub ? 'checked' : ''} onchange="msgDraft('${id}').pub=this.checked;document.getElementById('msg-qbox').style.display=this.checked?'':'none'"><span>同時公開到「常見問答」（所有人看得到，不顯示姓名）</span></label>
+        <div class="form-group" id="msg-qbox" style="margin-top:10px;${d.pub ?? m.pub ? '' : 'display:none;'}"><label for="msg-q">公開的問題</label><textarea id="msg-q" rows="2" maxlength="1000" oninput="msgDraft('${id}').pubText=this.value">${escHtml(d.pubText ?? (m.pubText || m.text))}</textarea><div class="text-sm text-muted">請改掉能認出個人或病人的內容。上面的回覆也會一起公開。</div></div>
+        <div id="msg-ra" aria-live="polite"></div><div class="msg-act"><button type="button" class="btn btn-primary btn-sm" id="msg-ok" onclick="msgReply('${id}')">送出回覆</button><button type="button" class="btn btn-outline btn-sm" onclick="msg.open='';msgRender()">收起</button></div>`
+      : `${m.reply ? `<div class="msg-reply">${autoLink(m.reply)}</div>` : ''}<div class="msg-act"><button type="button" class="btn btn-primary btn-sm" onclick="msg.open='${id}';msgRender();document.getElementById('msg-r').focus()">${m.reply ? '修改回覆' : '回覆'}</button>${m.status === '未回覆' ? `<button type="button" class="btn btn-outline btn-sm" onclick="msgPatch('${id}',{status:'已處理'})">不用回覆，標為已處理</button>` : ''}${m.pub ? `<button type="button" class="btn btn-outline btn-sm" onclick="msgPatch('${id}',{pub:false})">取消公開</button>` : ''}<button type="button" class="btn btn-outline btn-sm" onclick="msgDelete('${id}')">刪除</button></div>`}</div>`;
+  }).join('') || (msg.fail ? '' : '<div class="empty-state"><div class="empty-title">目前沒有留言</div></div>')}</div>`;
+  if (/^msg-[rq]$/.test(keep || '')) document.getElementById(keep)?.focus();
+}
+const msgDraft = id => msg.draft[id] = msg.draft[id] || {};
+async function msgPatch(id, data) {
+  try { await notionFetch('PATCH', '/db/messages/rows/' + id, data); Object.assign(msg.all.find(m => m.id === id), data); msgCount(); msgRender(); return true; }
+  catch (e) { console.error(e); const el = document.getElementById('msg-ra'); if (el) showAlert(el, 'error', '沒有送出：' + escHtml(msgErr(e)) + '。內容還在，可以再按一次。'); else alert('沒有完成：' + msgErr(e)); return false; }
+}
+async function msgReply(id) {
+  const reply = document.getElementById('msg-r').value.trim(), pub = document.getElementById('msg-p').checked, q = document.getElementById('msg-q').value.trim(), al = document.getElementById('msg-ra'), btn = document.getElementById('msg-ok');
+  if (!reply) { showAlert(al, 'error', '請填寫回覆內容'); return; }
+  if (pub && !q) { showAlert(al, 'error', '請填寫公開的問題'); return; }
+  btn.disabled = true; msg.open = '';
+  if (await msgPatch(id, { reply, status: '已回覆', pub, ...(pub ? { pubText: q } : {}) })) delete msg.draft[id]; else { msg.open = id; btn.disabled = false; }
+}
+async function msgDelete(id) {
+  if (!confirm('確定刪除這則留言？學生也會看不到。')) return;
+  try { await notionFetch('DELETE', '/db/messages/rows/' + id); msg.all = msg.all.filter(m => m.id !== id); msgCount(); msgRender(); } catch (e) { console.error(e); alert('沒有刪除：' + msgErr(e)); }
 }
 
 /* ── 每月檢查：只看已經結束的場次 ─────────────────────────── */
@@ -3988,8 +4096,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   populateCheckinSelects();
   populateRecordSelects();
   await openEditLink();
+  msgHash(); msgMine();
 });
-window.addEventListener('hashchange', openEditLink);
+window.addEventListener('hashchange', () => { openEditLink(); msgHash(); });
 </script>
 <script>
 /* ============================================================
