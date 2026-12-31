@@ -1911,7 +1911,7 @@ async function mpImport(file) {
     const day = v => { const m = String(v).match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
     const list = rows.slice(1).map(r => ({ name: r[iN], code: r[iC], start: day(r[iS]), end: day(r[iE]), raw: `${r[iS] || ''}${r[iE] || ''}`, mplus: (r[iM] || '').trim(), title: (r[iT] || '').trim(), dept: (r[iD] || '').trim(), level: ((r[iL] || '').match(/醫[五六]/) || [''])[0] }));
     // 日期可以兩格都空白（只補 M+），但不能只填一格或填錯
-    const wrong = list.filter(x => !x.name || !x.code || (x.raw || !x.mplus ? !x.start || (!x.end && !x.title) || (x.end && x.start > x.end) : false) || (x.mplus && !/^\d{6}$/.test(x.mplus)));
+    const wrong = list.filter(x => !x.name || !x.code || (x.raw || !x.mplus ? (!x.title && (!x.start || !x.end)) || (x.start && x.end && x.start > x.end) || !(x.start || x.end) : false) || (x.mplus && !/^\d{6}$/.test(x.mplus)));
     if (wrong.length) throw new Error(`有 ${wrong.length} 列資料不完整或格式不對：${wrong.slice(0, 5).map(x => x.name || x.code || '空白').join('、')}`);
     const clash = list.filter(x => store.persons.some(p => p.code === x.code && p.name.trim() !== x.name));
     if (clash.length) throw new Error(`代碼與姓名對不起來，請先確認：${clash.map(x => x.name + ' ' + x.code).join('、')}`);
