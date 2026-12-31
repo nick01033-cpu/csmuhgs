@@ -248,9 +248,14 @@
   .type-selector { background:var(--accent-light); } .holistic-item, .qa-entry { background:var(--surface2); }
   #typeBtn-case.active { background:var(--yellow); color:var(--text); } #typeBtn-journal.active { background:var(--teal); color:var(--text); } #typeBtn-noon.active { background:var(--coral); color:var(--text); }
   .section-divider { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .section-divider::before { content:""; width:12px; height:22px; border-radius:6px; background:var(--teal); }
-  #page-chair-sign .section-divider::before, #page-admin-meeting .section-divider::before { background:#7d62f0; }
+  #page-chair-sign .section-divider::before, #page-admin-meeting .section-divider::before, #page-admin-announce .section-divider::before, #page-admin-check .section-divider::before { background:#7d62f0; }
   .cal-day.has-meeting { background:var(--k); color:var(--text); } .cal-day.has-meeting:hover { background:var(--k); filter:brightness(.95); }
   .cal-day.today { background:var(--accent); color:#fff; } .cal-dot { display:none; } .cal-meeting-date-day { color:var(--text); }
+  .ck-tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+  .ck-tiles div { background:var(--c); border-radius:22px; padding:16px 20px; font-weight:600; } .ck-tiles b { display:block; font-size:38px; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .ck-row { display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-bottom:1px solid var(--border); } .ck-row:last-child { border:0; } .ck-row > div { flex:1; min-width:0; }
+  .badge-miss { background:#ffd9d4; color:#8a1c10; } .badge-ok { background:#cdf3ed; color:#07504a; } .badge-wait { background:#fff0c2; color:#5c4300; }
+  @media (max-width:860px) { .ck-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); } .ck-tiles b { font-size:32px; } }
   #signCanvas, #chairSignCanvas { background:#fff !important; border:2px dashed #7f9bea !important; }
 
   @media (max-width:860px) {
@@ -312,6 +317,7 @@
   </div>
   <div class="nav-admin admin-only">
     <button type="button" onclick="showPage('chair-sign')" data-page="chair-sign"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>主持人簽核</button>
+    <button type="button" onclick="showPage('admin-check')" data-page="admin-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l1.6 1.6L8.6 5.5M4 16l1.6 1.6 3-3.1M12 7.5h8M12 16.5h8"/></svg>每月檢查</button>
     <button type="button" onclick="showPage('admin-announce')" data-page="admin-announce"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10H4zM18 9.5a4 4 0 010 5"/></svg>管理公告</button>
     <button type="button" onclick="showPage('admin-meeting')" data-page="admin-meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></svg>管理會議</button>
     <button type="button" onclick="showPage('admin-records')" data-page="admin-records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>查看記錄</button>
@@ -806,14 +812,52 @@
         <div class="page-title">管理公告</div>
         <div class="page-desc">發布與管理科內公告</div>
       </div>
-      <button class="btn btn-primary btn-sm" onclick="openAnnModal()">＋ 發布公告</button>
+      <button class="btn btn-primary btn-sm" onclick="openAnnModal()">＋ 其他公告</button>
     </div>
 
+    <div class="card" id="monthAnn">
+      <div class="card-title">每月公告</div>
+      <div class="text-sm text-muted" style="margin-bottom:16px;">標題和場次會自動帶入。選好活動總表檔案，按一下就完成，不用先上傳雲端硬碟。</div>
+      <div class="form-row">
+        <div class="form-group"><label for="ma-month">月份</label><input type="month" id="ma-month" onchange="maInit()"></div>
+        <div class="form-group"><label for="ma-file">活動總表檔案（PDF 或圖片，選填）</label><input type="file" id="ma-file" accept=".pdf,image/*"></div>
+      </div>
+      <div id="ma-note"></div>
+      <div class="form-group"><label for="ma-text">公告內容（可以修改）</label><textarea id="ma-text" rows="9"></textarea></div>
+      <div id="ma-alert" aria-live="polite"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline" onclick="maFill()">重新帶入場次</button><button class="btn btn-primary" id="ma-go" onclick="maPublish()">發布公告</button></div>
+    </div>
+
+    <div class="section-divider">所有公告</div>
     <div class="card" style="padding:0; overflow:hidden;" id="adminAnnList">
       <div class="empty-state">
         <div class="empty-title">尚無公告</div>
       </div>
     </div>
+  </div>
+
+  <!-- ===== 每月檢查 ===== -->
+  <div class="page" id="page-admin-check">
+    <div class="page-header">
+      <div>
+        <div class="page-title">每月檢查</div>
+        <div class="page-desc">缺會議紀錄、待簽核與缺簽到</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="form-row">
+        <div class="form-group"><label for="ck-month">月份</label><input type="month" id="ck-month" onchange="ckRender()"></div>
+        <div class="form-group"><label for="ck-scope">簽到檢查對象</label><select id="ck-scope" onchange="ckRender()"><option value="trainee">學生、PGY、住院醫師</option><option value="all">名單上所有人</option></select></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="ckCopy('record')">複製缺紀錄提醒</button>
+        <button class="btn btn-primary btn-sm" onclick="ckCopy('sign')">複製缺簽到提醒</button>
+        <button class="btn btn-outline btn-sm" onclick="ckExport()">匯出 Excel 用清單</button>
+        <button class="btn btn-outline btn-sm" onclick="ckReload()">重新讀取資料</button>
+      </div>
+      <div id="ck-alert" style="margin-top:12px;" aria-live="polite"></div>
+    </div>
+    <div id="ck-body"></div>
   </div>
 
   <!-- ===== 管理會議 ===== -->
@@ -1206,6 +1250,7 @@ async function fetchAnnouncements() {
     content: r.content || '',
     level: r.level || '一般',
     author: r.author || '',
+    pinned: !!r.pinned,
     date: r.date ? r.date.replace(/-/g,'/') : ''
   }));
 }
@@ -1475,6 +1520,7 @@ function refreshAdminViews() {
   renderAdminAnnouncements();
   renderAdminMeetings();
   mpInit();
+  maInit();
   renderRecordsList();
   renderCheckinRecords();
   populateChairRecordSelect();
@@ -1496,6 +1542,8 @@ function showPage(id) {
   if (id === 'calendar') renderCalendar();
   if (id === 'record') { populateRecordSelects(); populateLoadRecordSelect(); }
   if (id === 'chair-sign') populateChairRecordSelect();
+  if (id === 'admin-check') ckRender();
+  if (id === 'admin-announce') maInit();
   if (id === 'admin-records') { renderRecordsList(); renderCheckinRecords(); }
 }
 
@@ -1555,6 +1603,8 @@ function goCheckin(id) {
   s.value = id; s.onchange();
 }
 
+// 過去月份的活動總表就算在 Notion 勾了置頂，也不再佔住最上面
+const annPinned = a => a.pinned && !(/^\d{6}.*活動總表/.test(a.title.trim()) && a.title.trim().slice(0, 6) < todayTW().slice(0, 7).replace('-', ''));
 function renderAnnouncements() {
   renderToday();
   const el = document.getElementById('announcementList');
@@ -1563,15 +1613,14 @@ function renderAnnouncements() {
     return;
   }
   const sorted = [...store.announcements].sort((a,b) => {
-    if (a.pinned && !b.pinned) return -1;
-    if (!a.pinned && b.pinned) return 1;
+    if (annPinned(a) !== annPinned(b)) return annPinned(a) ? -1 : 1;
     return new Date(b.date) - new Date(a.date);
   });
   el.innerHTML = sorted.map((a, n) => {
     const badgeClass = a.level === '緊急' ? 'badge-urgent' : a.level === '重要' ? 'badge-important' : 'badge-normal';
     const barClass = a.level === '緊急' ? 'urgent-bar' : a.level === '重要' ? 'important-bar' : '';
-    const pinnedBadge = a.pinned ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);font-weight:500;">置頂</span>' : '';
-    return `<details class="announcement-item" ${n === 0 || a.pinned ? 'open' : ''}>
+    const pinnedBadge = annPinned(a) ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);font-weight:500;">置頂</span>' : '';
+    return `<details class="announcement-item" ${n === 0 ? 'open' : ''}>
       <summary>${kindIcon('doc')}<div class="ann-title">${escHtml(a.title)}<div class="ann-meta">${a.date}${a.author ? '・' + escHtml(a.author) : ''}</div></div>
         ${pinnedBadge}${a.level === '一般' ? '' : `<span class="badge ${badgeClass}">${escHtml(a.level)}</span>`}</summary>
       <div class="ann-body">
@@ -1589,7 +1638,7 @@ function renderAdminAnnouncements() {
   }
   el.innerHTML = store.announcements.map((a) => {
     const badgeClass = a.level === '緊急' ? 'badge-urgent' : a.level === '重要' ? 'badge-important' : 'badge-normal';
-    const pinnedBadge = a.pinned ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);">置頂</span>' : '';
+    const pinnedBadge = annPinned(a) ? '<span style="font-size:13px;padding:2px 7px;border-radius:12px;background:var(--accent-light);color:var(--accent);">置頂</span>' : '';
     return `<div class="announcement-item">
       <div class="ann-top">
         <div class="ann-title">${escHtml(a.title)}</div>
@@ -1666,6 +1715,7 @@ function openAnnounceModal() {
   document.getElementById('ann-image').value = '';
   document.getElementById('ann-attachment').value = '';
   document.getElementById('ann-attachment-name').value = '';
+  document.getElementById('ann-pinned').checked = false;
   document.getElementById('ann-edit-id').value = '';
   openModal('modal-announce');
 }
@@ -1836,7 +1886,7 @@ async function mpApply() {
   }
   btn.disabled = false;
   saveStore(); renderAdminMeetings(); populateCheckinSelects(); populateRecordSelects(); mpInit();
-  alertEl.innerHTML = `<div class="alert alert-${bad.length ? 'error' : 'success'}">✓ 完成 ${ok} 場。${bad.length ? `<br>${bad.length} 場沒有成功，請再勾選一次：${bad.map(escHtml).join('、')}` : ''}</div>`;
+  alertEl.innerHTML = `<div class="alert alert-${bad.length ? 'error' : 'success'}">✓ 完成 ${ok} 場。${bad.length ? `<br>${bad.length} 場沒有成功，請再勾選一次：${bad.map(escHtml).join('、')}` : ''}</div>` + (add.length && !bad.length ? `<button class="btn btn-outline btn-sm" onclick="maOpen('${on[0].date.slice(0, 7)}')">接著發布這個月的公告</button>` : '');
 }
 // 匯入課表：依員工代碼寫入開始、結束日期；名單沒有的人會新增
 async function mpImport(file) {
@@ -1872,6 +1922,115 @@ async function mpImport(file) {
   } catch (e) { alertEl.innerHTML = `<div class="alert alert-error">${escHtml(e.message)}</div>`; }
   finally { input.value = ''; }
 }
+
+/* ── 每月公告：標題與場次自動產生，同月份已有公告就更新那一則 ── */
+const WDAY = '日一二三四五六', md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`, mdw = s => `${md(s)}（${WDAY[new Date(s + 'T00:00:00Z').getUTCDay()]}）`;
+const monthMeetings = m => store.meetings.filter(x => x.date.slice(0, 7) === m).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+const maTitle = m => m.replace('-', '') + '一般外科活動總表';
+const maFind = m => store.announcements.find(a => a.title.trim().startsWith(m.replace('-', '')) && a.title.includes('活動總表'));
+function maParse(a) { try { const p = JSON.parse(a.content); return p && typeof p === 'object' ? p : { text: a.content }; } catch (e) { return { text: a.content }; } }
+function maText(month) {
+  const g = new Map(), list = monthMeetings(month);
+  list.forEach(m => { const k = `${{ morning: '晨會', noon: '午會', journal: '期刊討論會' }[mpKind(m)]}${m.start ? `（${m.start}${m.end ? '–' + m.end : ''}）` : ''}`; g.set(k, [...(g.get(k) || []), mdw(m.date)]); });
+  if (!list.length) return '';
+  const place = [...new Set(list.map(m => m.location).filter(Boolean))];
+  return `${+month.slice(0, 4)} 年 ${+month.slice(5)} 月會議場次\n\n${[...g].map(([k, d]) => `${k}：${d.join('、')}`).join('\n')}${place.length ? `\n地點：${place.join('、')}` : ''}\n\n請在會議當天到本網站完成簽到，會後填寫會議紀錄。`;
+}
+function maOpen(month) { document.getElementById('ma-month').value = month; showPage('admin-announce'); }
+let maShown = '';
+function maInit() {
+  const el = document.getElementById('ma-month');
+  if (!el.value) el.value = document.getElementById('mp-month').value || todayTW().slice(0, 7);
+  const month = el.value, old = maFind(month), n = monthMeetings(month).length, cur = old ? maParse(old) : {}, txt = (cur.text || '').trim();
+  document.getElementById('ma-note').innerHTML = (n ? '' : '<div class="alert alert-warn">這個月還沒有會議場次。建議先到「管理會議」用整月安排建立。</div>') +
+    (old ? `<div class="alert alert-info">這個月已經有公告「${escHtml(old.title)}」，會更新這一則，不會多一則。${cur.attachment ? '沒有選新檔案時，原本的附件會保留。' : ''}</div>` : '');
+  document.getElementById('ma-go').textContent = old ? '更新公告' : '發布公告';
+  if (maShown !== month) {                              // 換月份才重填，避免蓋掉正在改的文字
+    maShown = month; document.getElementById('ma-alert').innerHTML = ''; document.getElementById('ma-file').value = '';
+    document.getElementById('ma-text').value = txt && txt !== old.title.trim() ? txt : maText(month);
+  } else if (!document.getElementById('ma-text').value.trim()) document.getElementById('ma-text').value = maText(month);
+}
+function maFill() { document.getElementById('ma-text').value = maText(document.getElementById('ma-month').value); }
+async function uploadPlain(file) {
+  const fd = new FormData(); fd.append('file', file);
+  const r = await fetch(`${WORKER}/upload`, { method: 'POST', headers: { 'X-App-Key': APP_KEY, ...(adminKey ? { 'X-Admin-Key': adminKey } : {}) }, body: fd });
+  const d = await r.json().catch(() => ({}));
+  if (r.status !== 201 || !d.url) throw new Error(d.error || `上傳失敗（${r.status}）`);
+  return d;
+}
+async function maPublish() {
+  const month = document.getElementById('ma-month').value, text = document.getElementById('ma-text').value.trim(), file = document.getElementById('ma-file').files[0], al = document.getElementById('ma-alert'), btn = document.getElementById('ma-go');
+  if (!month || !text) { showAlert(al, 'error', '請先選月份並填寫公告內容'); return; }
+  if (file && file.size > 50 * 1024 * 1024) { showAlert(al, 'error', '檔案超過 50 MB，請先壓縮'); return; }
+  if (file && !/^image\//.test(file.type) && !/\.pdf$/i.test(file.name)) { showAlert(al, 'error', '請選 PDF 或圖片檔。Word 檔請先另存成 PDF。'); return; }
+  const old = maFind(month), title = old ? old.title : maTitle(month), p = old ? maParse(old) : {};
+  btn.disabled = true;
+  try {
+    let extra = { image: p.image || '', attachment: p.attachment || '', attachmentName: p.attachmentName || '' };
+    if (file) {
+      btn.textContent = '上傳檔案中…';
+      const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.pdf'])[0].toLowerCase(), up = await uploadPlain(new File([file], title + ext, { type: file.type || 'application/pdf' }));
+      extra = { image: /^image\//.test(file.type) ? up.url : '', attachment: up.url, attachmentName: title };
+    }
+    const obj = { title, content: JSON.stringify({ text, ...extra }), level: old ? old.level : '重要', author: old && old.author || '秘書', date: old && old.date ? old.date.replace(/\//g, '-') : todayTW(), pinned: !!(old && old.pinned) };
+    if (old) await updateAnnouncement(old.notionId, obj); else await createAnnouncement({ id: Date.now(), ...obj });
+    document.getElementById('ma-file').value = ''; saveStore(); maInit();
+    al.innerHTML = `<div class="alert alert-success">✓ ${old ? '已更新' : '已發布'}「${escHtml(title)}」。</div>`;
+  } catch (e) { console.error(e); al.innerHTML = `<div class="alert alert-error">沒有完成：${escHtml(e.message)}。內容還在，請再按一次。</div>`; }
+  finally { btn.disabled = false; btn.textContent = maFind(month) ? '更新公告' : '發布公告'; }
+}
+
+/* ── 每月檢查：只看已經結束的場次 ─────────────────────────── */
+function ckData() {
+  const month = document.getElementById('ck-month').value, all = document.getElementById('ck-scope').value === 'all', now = new Date(Date.now() + 8 * 3600e3).toISOString(), sq = s => String(s || '').replace(/\s+/g, '');
+  const list = monthMeetings(month), done = list.filter(m => m.date + 'T' + (m.end || m.start || '23:59') <= now.slice(0, 16));
+  const who = new Map(), rows = done.map(m => {
+    const mine = x => x.meetingId && (String(x.meetingId) === String(m.notionId) || String(x.meetingId) === String(m.id));
+    const ci = store.checkins.filter(mine), codes = new Set(ci.map(c => c.code).filter(Boolean)), names = new Set(ci.filter(c => !c.code).map(c => sq(c.name)));
+    const people = parseAttendees(m.attendees).codes.map(c => store.persons.find(p => p.code === c)).filter(p => p && (all || mpRotates(p)));
+    const miss = people.filter(p => !codes.has(p.code) && !names.has(sq(p.name)));
+    miss.forEach(p => { if (!who.has(p.code)) who.set(p.code, { p, dates: [] }); who.get(p.code).dates.push(m); });
+    const rec = store.records.filter(mine);
+    return { m, signed: ci.length, need: people.length, miss, rec, state: !rec.length ? 'none' : rec.every(r => r.chairSignature) ? 'ok' : 'wait' };
+  });
+  return { month, rows, left: list.length - done.length, who: [...who.values()].sort((a, b) => b.dates.length - a.dates.length || a.p.name.localeCompare(b.p.name, 'zh-TW')) };
+}
+const ckShort = m => ({ morning: '晨會', noon: '午會', journal: '期刊' }[mpKind(m)]);
+function ckRender() {
+  const el = document.getElementById('ck-month');
+  if (!el.value) {                                      // 這個月還沒開過會就看上個月
+    const t = todayTW(), m = t.slice(0, 7), [y, n] = m.split('-').map(Number);
+    el.value = store.meetings.some(x => x.date.slice(0, 7) === m && x.date < t) ? m : new Date(Date.UTC(y, n - 2, 1)).toISOString().slice(0, 7);
+  }
+  const d = ckData(), body = document.getElementById('ck-body'); document.getElementById('ck-alert').innerHTML = '';
+  if (!d.rows.length) { body.innerHTML = `<div class="card"><div class="empty-state"><div class="empty-title">這個月還沒有結束的會議</div><div class="empty-desc">${d.left ? `還有 ${d.left} 場未開` : '沒有會議場次'}</div></div></div>`; return; }
+  const c = s => d.rows.filter(r => r.state === s).length, tile = (n, t, k) => `<div style="--c:var(--${k});"><b>${n}</b>${t}</div>`;
+  body.innerHTML = `<div class="ck-tiles">${tile(d.rows.length, `場已結束${d.left ? `，${d.left} 場未開` : ''}`, 'violet')}${tile(c('none'), '場缺會議紀錄', 'coral')}${tile(c('wait'), '場待主持人簽核', 'yellow')}${tile(d.who.length, '人有缺簽到', 'teal')}</div>
+    <div class="section-divider">依場次</div><div class="card">${d.rows.map(r => `<div class="ck-row">${kindIcon(mpKind(r.m))}<div><b>${mdw(r.m.date)} ${escHtml(r.m.name)}</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;"><span class="badge badge-${{ none: 'miss', wait: 'wait', ok: 'ok' }[r.state]}">${{ none: '缺會議紀錄', wait: '紀錄待簽核', ok: '紀錄已簽核' }[r.state]}</span><span class="badge badge-${!r.signed ? 'miss' : r.miss.length ? 'wait' : r.need ? 'ok' : 'normal'}">${r.signed ? `已簽到 ${r.signed} 人` : '沒有人簽到'}</span></div>
+      <div class="text-sm">${!r.need ? '<span class="text-muted">出席名單沒有要檢查的人</span>' : r.miss.length ? `缺簽到 ${r.miss.length} 人：${r.miss.map(p => escHtml(p.name.trim())).join('、')}` : '該簽到的人都簽了'}</div></div></div>`).join('')}</div>
+    <div class="section-divider">依人員（缺簽到）</div><div class="card">${d.who.length ? d.who.map(w => `<div class="ck-row"><div><b>${escHtml(w.p.name.trim())}</b> <span class="text-sm text-muted">${escHtml(w.p.title)}</span><div class="text-sm">${w.dates.map(m => md(m.date) + ' ' + ckShort(m)).join('、')}</div></div><span class="badge badge-miss">缺 ${w.dates.length} 場</span></div>`).join('') : '<div class="empty-state"><div class="empty-title">沒有人缺簽到</div></div>'}</div>`;
+}
+function ckMessage(kind) {
+  const d = ckData(), t = `${+d.month.slice(5)} 月`;
+  if (kind === 'record') {
+    const r = d.rows.filter(x => x.state === 'none');
+    return r.length ? `【一般外科】${t}尚未繳交會議紀錄\n${r.map(x => `・${mdw(x.m.date)} ${x.m.name}`).join('\n')}\n\n請負責的同學到教學網站「會議紀錄」填寫：\n${location.href.split(/[?#]/)[0]}` : '';
+  }
+  return d.who.length ? `【一般外科】${t}會議缺簽到\n${d.who.map(w => `・${w.p.name.trim()}：${w.dates.map(m => md(m.date) + ' ' + ckShort(m)).join('、')}`).join('\n')}\n\n當天有出席或已請假的，請回覆秘書確認。` : '';
+}
+async function ckCopy(kind) {
+  const al = document.getElementById('ck-alert'), msg = ckMessage(kind);
+  if (!msg) { showAlert(al, 'success', kind === 'record' ? '這個月沒有缺會議紀錄' : '這個月沒有人缺簽到'); return; }
+  let ok = true; try { await navigator.clipboard.writeText(msg); } catch (e) { ok = false; }
+  al.innerHTML = `<div class="alert alert-${ok ? 'success' : 'warn'}">${ok ? '✓ 已複製，可以直接貼到 LINE。' : '請選取下面的文字複製：'}</div><textarea readonly rows="7" aria-label="提醒訊息">${escHtml(msg)}</textarea>`;
+}
+function ckExport() {
+  const d = ckData(), q = s => { s = String(s ?? ''); return `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
+  const out = [['日期', '會議', '會議紀錄', '已簽到人數', '應檢查人數', '缺簽到人數', '缺簽到名單'], ...d.rows.map(r => [r.m.date, r.m.name, { none: '缺', wait: '待簽核', ok: '已簽核' }[r.state], r.signed, r.need, r.miss.length, r.miss.map(p => p.name.trim()).join('、')])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = `一般外科每月檢查_${d.month}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function ckReload() { await loadAllFromNotion(); ckRender(); }
 
 function editAttendees(meetingId) {
   const m = store.meetings.find(m => (m.notionId||m.id) == meetingId);
