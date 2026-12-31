@@ -2205,18 +2205,6 @@ function shPaint(c, W) {
   head('午會主題與特別活動', rx, yr); yr += 42;
   if (!acts.length) { T('本月無', rx, yr + 14, 22, { c: SUB }); yr += 34; }
   acts.forEach(a => { if (a.date) { T(`${mdw(a.date)} ${a.time}`, rx, yr + 14, 21, { b: 1, c: '#0a3fd6', w: rw }); yr += 28; } wrap(a.text || '活動', rw, 22, 1).forEach(s => { T(s, rx, yr + 14, 22, { b: 1 }); yr += 28; }); yr += 9; });
-  const fo = sh.visit.filter(v => v.n.trim() && !shVisitBad(v)).sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  if (fo.length) {
-    yr += 8; head('外籍醫師代訓／觀摩', rx, yr); yr += 42;
-    fo.forEach(v => {
-      box(rx, yr, 56, 28, v.k === '觀摩' ? '#ffe9ad' : '#c5f0e9', 7); T(v.k, rx + 28, yr + 15, 19, { b: 1, a: 'center' });
-      wrap(v.n.trim(), rw - 66, 22, 1).forEach(t => { T(t, rx + 66, yr + 14, 22, { b: 1 }); yr += 28; });
-      const when = v.s && v.e ? (v.s === v.e ? mdw(v.s) : `${md(v.s)} – ${md(v.e)}`) : v.s ? `${md(v.s)} 起` : v.e ? `至 ${md(v.e)}` : '';
-      if (when) { T(when, rx + 66, yr + 12, 20, { b: 1, c: '#0a3fd6' }); yr += 26; }
-      if (v.o.trim()) wrap(v.o.trim(), rw - 66, 19).forEach(t => { T(t, rx + 66, yr + 12, 19, { c: SUB }); yr += 25; });
-      yr += 7;
-    });
-  }
   y = Math.max(yl, yr) + 14; rule(rx - 16, y0, rx - 16, y - 18);
 
   // 門診：每位醫師固定顏色，院內填色、院外只有外框
@@ -2244,6 +2232,20 @@ function shPaint(c, W) {
   const res = [['PGY', tr.pgy], ['R', tr.r]].filter(x => x[1].length), tot = res.reduce((a, x) => a + x[1].length, 0);
   if (tot) { y += 10; const rw2 = Math.min(176, (FW - res.length * 84) / tot); let x = L; res.forEach(([n, g]) => { box(x, y, 74, 58, '#5b45b8', 8); T(n, x + 37, y + 30, 23, { b: 1, a: 'center', c: '#fff' }); x += 78; g.forEach(p => { name(p, x, y, rw2, from(p)); x += rw2; }); x += 6; }); T('整個月', Math.min(x + 14, R - 80), y + 30, 20, { c: SUB }); y += 58; }
   y += 22;
+
+  // 外籍醫師：有人才出現，一列兩到三位
+  const fo = sh.visit.filter(v => v.n.trim() && !shVisitBad(v)).sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+  if (fo.length) {
+    head('外籍醫師代訓／觀摩', L, y); y += 42;
+    const col = Math.min(3, Math.max(2, fo.length)), vw = FW / col;
+    fo.forEach((v, i) => {
+      const x = L + vw * (i % col), yy = y + 62 * Math.floor(i / col), w = vw - 86, when = v.s && v.e ? (v.s === v.e ? mdw(v.s) : `${md(v.s)} – ${md(v.e)}`) : v.s ? `${md(v.s)} 起` : v.e ? `至 ${md(v.e)}` : '';
+      box(x, yy + 1, 60, 30, v.k === '觀摩' ? '#ffe9ad' : '#c5f0e9', 7); T(v.k, x + 30, yy + 17, 20, { b: 1, a: 'center' });
+      T(v.n.trim(), x + 72, yy + 16, 23, { b: 1, w });
+      const dw = when ? T(when, x + 72, yy + 43, 20, { b: 1, c: '#0a3fd6' }) + 12 : 0; if (v.o.trim()) T(v.o.trim(), x + 72 + dw, yy + 43, 20, { c: SUB, w: w - dw });
+    });
+    y += 62 * Math.ceil(fo.length / col) + 16;
+  }
 
   // 聯絡人
   head('聯絡人', L, y, '姓名後為 M+ 號碼'); y += 42; let x = L; const lh = 34, F = (b, z) => c.font = `${b ? 700 : 400} ${z}px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif`, mw2 = (t, b, z) => { F(b, z); return c.measureText(t).width; };
